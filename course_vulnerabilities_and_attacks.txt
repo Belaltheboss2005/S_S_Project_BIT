@@ -1,0 +1,57 @@
+SOFTWARE SECURITY (CET431) - VULNERABILITIES AND ATTACKS
+
+====================================================================
+1. OWASP TOP 10 WEB APPLICATION SECURITY RISKS (2021 & 2025)
+====================================================================
+- Broken Access Control: Failures to properly enforce user permissions and access levels.
+- Security Misconfiguration: Incorrect or insecure configurations of systems, cloud services, or default settings.
+- Software Supply Chain Failures: Compromises in the external processes, libraries, and components used to build and update software (new in 2025).
+- Cryptographic Failures: Weak, missing, or improperly implemented cryptography leading to the exposure of sensitive data.
+- Injection: Flaws (such as SQL or command injection) that allow attackers to inject malicious code or commands into an interpreter.
+- Insecure Design: Security weaknesses originating from architectural design flaws or a lack of security controls during the design phase.
+- Authentication Failures: Flaws in user authentication mechanisms or session management.
+- Software and Data Integrity Failures: Integrity violations in code updates, critical data, or CI/CD pipelines.
+- Logging and Alerting Failures: Inadequate logging and monitoring that prevent or delay the detection and response to security incidents.
+- Mishandling of Exceptional Conditions: Improper error and exception handling (new in 2025).
+- Server-Side Request Forgery (SSRF): Flaws allowing an attacker to induce the server-side application to make requests to an unintended location (from the 2021 survey).
+
+====================================================================
+2. STRIDE THREAT MODELING CATEGORIES & ASSOCIATED THREATS
+====================================================================
+- Spoofing: Impersonating an entity or user; includes traditional session hijacking and modern threats like agent identity spoofing and prompt injection.
+- Tampering: Unauthorized modification of data or code; includes traditional SQL injection and modern AI prompt injection attacks.
+- Repudiation: The ability of a user or system to deny performing an action; includes missing logs or untraceable AI decision chains.
+- Information Disclosure: Unauthorized exposure or extraction of confidential data; includes memory leaks and AI context window leakage.
+- Denial of Service (DoS): Disrupting the availability of services or resources; includes network flooding, buffer overflows, and recursive AI agent loops.
+- Elevation of Privilege: Gaining unauthorized higher-level permissions; includes excessive agency vulnerabilities in automated systems.
+
+====================================================================
+3. CODE-LEVEL VULNERABILITIES & IMPLEMENTATION BUGS
+====================================================================
+- Buffer Overflow: Memory safety errors where a program writes more data to a buffer than it can hold.
+- Off-by-One Errors: Boundary calculation errors in loops or array indexing.
+- SQL Injection (SQLi): Manipulating input parameters to execute unauthorized database queries.
+- Command Injection: Passing unsafe user input to system shells to execute arbitrary operating system commands.
+- Path Traversal: Insufficient path validation allowing attackers to access restricted files and directories outside the web root.
+- Insecure Deserialization: Flaws where untrusted user input is deserialized, allowing remote code execution or tampering.
+- Hardcoded Secrets: Storing API keys, passwords, or cryptographic secrets directly in source code.
+- Insecure Cryptography: Using fast, broken, or deprecated hashing algorithms (such as MD5 or unsalted SHA-1) for credential storage.
+- Stored Cross-Site Scripting (XSS): Injecting malicious scripts into an application that are persistently stored and served to other users.
+- Insecure Direct Object Reference (IDOR): Manipulating user-supplied identifiers to access unauthorized records or tenant data.
+- Log4Shell (CVE-2021-44228): Remote code execution vulnerability caused by anomalous JNDI lookup strings in logging libraries.
+
+====================================================================
+4. AUTHENTICATION, SESSION, AND ACCESS CONTROL ATTACKS
+====================================================================
+- Dictionary and Brute-Force Attacks: Systematically guessing weak passwords, PINs, or tokens.
+- Credential Stuffing: Replaying large batches of leaked username and password pairs across different websites.
+- Shoulder Surfing & Smudge Attacks: Visually observing a user enter a PIN or analyzing oily touchscreen smudges to discover passcode digits.
+- Presentation Attacks (Biometric Spoofing): Using artificial artifacts (such as lifted latent fingerprints, 2D photos, or 3D masks) to trick biometric sensors that lack liveness detection.
+- Session Hijacking: Stealing and misusing a valid user session identifier.
+- Replay Attacks: Capturing and reusing valid authentication tokens, signatures, or keystroke timing sequences.
+- Impossible Travel (Geo-Velocity Violations): Rapid geographic location shifts that expose stolen session tokens being used from a distant country.
+- MFA Fatigue / Push-Bombing: Spamming a user with multi-factor authentication push notifications until they accidentally approve an unauthorized login request.
+- Adversary-in-the-Middle (AiTM) Phishing: Using proxy pages to intercept credentials, OTP codes, and session cookies in real time.
+- SIM Swapping & SS7 Interception: Social-engineering mobile carriers to transfer a victim's phone number to an attacker-controlled SIM card to intercept SMS-based OTPs.
+- Help Desk Social Engineering: Impersonating legitimate users over the phone to trick support staff into bypassing security controls or resetting credentials.
+- Remote Access Trojans (RATs) & Bots: Automated or remote takeover of an authenticated user's session, often detected via behavioral biometric anomalies.
