@@ -129,7 +129,7 @@ a = login(app)
 b = login(app)  # second device/session of the same user
 check("two live sessions", get(b, "/orders").status_code == 200)
 a.post("/account/", data={"action": "password", "current_password": "User#12345",
-                          "new_password": "NewPass#999"}, headers=UA_VICTIM, environ_overrides=NET_HOME)
+                          "new_password": "NewPass#9999x"}, headers=UA_VICTIM, environ_overrides=NET_HOME)
 check("other session killed by password change", get(b, "/orders").status_code == 302)
 check("current session survives", get(a, "/orders").status_code == 200)
 

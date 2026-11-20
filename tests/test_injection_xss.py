@@ -25,7 +25,7 @@ def python_sources():
 # ======================================================================== SQL INJECTION: static
 flagged, dynamic = [], []
 for path in python_sources():
-    tree = ast.parse(open(path).read())
+    tree = ast.parse(open(path, encoding="utf-8").read())
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
                 and node.func.attr in ("execute", "executemany", "executescript") and node.args:
@@ -92,7 +92,7 @@ con.close()
 # ======================================================================== XSS: static
 bad = []
 for path in glob.glob(os.path.join(ROOT, "templates", "**", "*.html"), recursive=True):
-    html = open(path).read()
+    html = open(path, encoding="utf-8").read()
     name = os.path.relpath(path, ROOT)
     if re.search(r"\|\s*safe|Markup\(|autoescape\s+false", html): bad.append((name, "disables escaping"))
     if re.search(r"<script(?![^>]*\bsrc=)", html): bad.append((name, "inline script"))
@@ -103,7 +103,7 @@ check("templates: no |safe, inline scripts/handlers/styles or javascript: URLs",
 if bad:
     print("   ", bad)
 for path in python_sources():
-    src = open(path).read()
+    src = open(path, encoding="utf-8").read()
     if "Markup(" in src or "render_template_string" in src:
         bad.append((path, "raw markup/template string"))
 check("python code never builds raw HTML or template strings", not bad)
@@ -165,7 +165,7 @@ acct = user.get("/account/").data
 check("profile fields are inert on the account page", dom_is_clean(acct))
 home = user.get("/").data
 check("username in the navigation bar is inert", dom_is_clean(home))
-r = app.test_client().post("/register", data={"email": "xss@x.co", "username": "<script>alert(1)</script>", "password": "pass1234"}, follow_redirects=True)
+r = app.test_client().post("/register", data={"email": "xss@x.co", "username": "<script>alert(1)</script>", "password": "Pass-phrase-4821"}, follow_redirects=True)
 check("registration with a script username is inert", dom_is_clean(r.data))
 nl = app.test_client().post("/newsletter", data={"email": "<script>@x.co"})
 check("newsletter echo is inert", dom_is_clean(nl.data))

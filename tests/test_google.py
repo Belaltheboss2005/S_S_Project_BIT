@@ -159,12 +159,12 @@ check("a different Google identity cannot claim an already-linked account", c.ge
 # 6. pre-hijack defence for unconfirmed accounts -----------------------------------------------------------------------
 app = make_app(**CFG)
 atk = app.test_client()
-atk.post("/register", data={"email": "victim@gmail.com", "username": "attacker", "password": "AttackerPw1!"})
+atk.post("/register", data={"email": "victim@gmail.com", "username": "attacker", "password": "Sneaky-pass-901"})
 check("attacker pre-registered the victim's address (unconfirmed)", row(app, "SELECT confirmed FROM users WHERE email='victim@gmail.com'")[0]["confirmed"] == 0)
 c, r, _ = sign_in(app, sub="g-victim", email="victim@gmail.com")
 u = row(app, "SELECT * FROM users WHERE email='victim@gmail.com'")[0]
 check("real owner signs in with Google and gets the account", c.get("/orders").status_code == 200 and u["confirmed"] == 1)
-bad = app.test_client().post("/login", data={"email": "victim@gmail.com", "password": "AttackerPw1!"})
+bad = app.test_client().post("/login", data={"email": "victim@gmail.com", "password": "Sneaky-pass-901"})
 check("the attacker's password no longer works", b"Incorrect" in bad.data)
 
 # 7. disabled account ---------------------------------------------------------------------------------------------------

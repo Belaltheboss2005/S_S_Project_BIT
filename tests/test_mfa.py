@@ -164,7 +164,7 @@ check("switching to the same email method is a no-op", d1.get("/orders").status_
 # 13. registration IS the setup: no confirm link, the emailed code confirms the address ---------------------------------------
 app = make_app()
 c = app.test_client()
-r = c.post("/register", data={"email": "new@x.co", "username": "newbie", "password": "pass1234"})
+r = c.post("/register", data={"email": "new@x.co", "username": "newbie", "password": "Pass-phrase-4821"})
 check("register redirects into the MFA setup page", r.status_code == 302 and "/mfa" in r.headers["Location"])
 check("the old /confirm/<token> step no longer exists", c.get("/confirm/anything").status_code == 404)
 check("account starts unconfirmed with no method", raw(app, "SELECT confirmed, mfa_method FROM users WHERE email='new@x.co'")[0]["confirmed"] == 0)
@@ -180,7 +180,7 @@ check("...and logs the new user in", c.get("/orders").status_code == 200)
 
 # passkey path at registration: email still proven first, and that is what confirms the account
 c = app.test_client()
-c.post("/register", data={"email": "pk@x.co", "username": "pkuser", "password": "pass1234"})
+c.post("/register", data={"email": "pk@x.co", "username": "pkuser", "password": "Pass-phrase-4821"})
 c.post("/mfa/setup/start", data={"method": "passkey"})
 check("passkey signup: registration page locked until the email code is entered", c.get("/mfa/setup/passkey").status_code == 403)
 c.post("/mfa/setup/confirm", data={"code": last_code(app, "pk@x.co")})
@@ -193,22 +193,26 @@ app = make_app()
 squat = app.test_client()
 squat.post("/register", data={"email": "owner@x.co", "username": "squatter", "password": "SquatterPw1!"})
 owner = app.test_client()
-r = owner.post("/register", data={"email": "owner@x.co", "username": "realowner", "password": "OwnerPw123!"})
+r = owner.post("/register", data={"email": "owner@x.co", "username": "realowner", "password": "Real-person-pw-77"})
 check("real owner can still register an address a squatter reserved", r.status_code == 302 and "/mfa" in r.headers["Location"])
 check("the squatter's password stopped working", b"Incorrect" in app.test_client().post("/login", data={"email": "owner@x.co", "password": "SquatterPw1!"}).data)
 owner.post("/mfa/setup/start", data={"method": "email"})
 owner.post("/mfa/setup/confirm", data={"code": last_code(app, "owner@x.co")})
 check("owner finishes setup with the emailed code", owner.get("/orders").status_code == 200)
+hash_before = raw(app, "SELECT password_hash FROM users WHERE email='owner@x.co'")[0]["password_hash"]
+thief = app.test_client()
+thief.post("/register", data={"email": "owner@x.co", "username": "thief", "password": "ThiefPw1234!x"})
 check("a CONFIRMED address can no longer be re-registered by anyone",
-      b"already registered" in app.test_client().post("/register", data={"email": "owner@x.co", "username": "thief", "password": "ThiefPw123!"}).data)
+      raw(app, "SELECT password_hash FROM users WHERE email='owner@x.co'")[0]["password_hash"] == hash_before
+      and b"Incorrect" in app.test_client().post("/login", data={"email": "owner@x.co", "password": "ThiefPw1234!x"}).data)
 sq = app.test_client()
-sq.post("/login", data={"email": "owner@x.co", "password": "OwnerPw123!"})
+sq.post("/login", data={"email": "owner@x.co", "password": "Real-person-pw-77"})
 check("squatter cannot finish setup: the code goes to the real inbox only", sq.get("/orders").status_code == 302)
 
 # a mail-server failure must not strand or crash the user
 app = make_app(MAIL_FAIL=True)
 c = app.test_client()
-c.post("/register", data={"email": "mf@x.co", "username": "mailfail", "password": "pass1234"})
+c.post("/register", data={"email": "mf@x.co", "username": "mailfail", "password": "Pass-phrase-4821"})
 r = c.post("/mfa/setup/start", data={"method": "email"}, follow_redirects=True)
 check("mail failure shows a friendly error (no crash)", r.status_code == 200 and b"could not send the email" in r.data)
 check("no unusable code is left in the database", raw(app, "SELECT COUNT(*) c FROM email_codes")[0]["c"] == 0)

@@ -26,7 +26,7 @@ check("product 404", c.get("/product/9999").status_code == 404)
 
 # register -> MFA setup (the emailed code is the email confirmation; no separate link)
 from helpers import last_code
-r = c.post("/register", data={"email": "a@b.co", "username": "alice", "password": "pass1234"})
+r = c.post("/register", data={"email": "a@b.co", "username": "alice", "password": "Pass-phrase-4821"})
 check("register goes straight to two-step setup", r.status_code == 302 and "/mfa" in r.headers["Location"])
 check("no session yet: unconfirmed account cannot use the site", c.get("/orders").status_code == 302)
 check("setup page offers email and passkey", b"Email code" in c.get("/mfa/").data and b"Passkey" in c.get("/mfa/").data)
@@ -34,7 +34,13 @@ c.post("/mfa/setup/start", data={"method": "email"})
 check("the setup code is emailed to the new address", app.extensions["outbox"][-1]["to"] == "a@b.co")
 c.post("/mfa/setup/confirm", data={"code": last_code(app, "a@b.co")})
 check("email code confirms the address and logs the user in", c.get("/orders").status_code == 200)
-check("duplicate email rejected", b"already registered" in c.post("/register", data={"email": "a@b.co", "username": "x1x", "password": "pass1234"}).data)
+# Registering a taken address must not reveal that it is taken (anti-enumeration): the visitor
+# sees the normal next step, but no account is created and nobody gets logged in.
+dup = app.test_client()
+r = dup.post("/register", data={"email": "a@b.co", "username": "x1x", "password": "Pass-phrase-4821"})
+check("duplicate email: same response as a new sign-up, no 'already registered'",
+      r.status_code == 302 and "/mfa" in r.headers["Location"] and b"already registered" not in dup.get("/mfa/").data)
+check("duplicate email: still only one account", dup.get("/orders").status_code == 302)
 
 # cart
 c.post("/cart/add/1", data={"quantity": "2"})

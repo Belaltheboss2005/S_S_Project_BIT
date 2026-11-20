@@ -118,7 +118,9 @@ real_create = ssl.create_default_context
 ssl.create_default_context = lambda *a, **k: trusting
 
 SMTP = dict(TESTING=False, SMTP_HOST="127.0.0.1", SMTP_PORT=port, SMTP_SECURITY="starttls",
-            SMTP_USER=GMAIL, SMTP_PASSWORD=APP_PASSWORD_SPACED, MAIL_FROM_NAME="SecureShop")
+            SMTP_USER=GMAIL, SMTP_PASSWORD=APP_PASSWORD_SPACED, MAIL_FROM_NAME="SecureShop",
+            # TESTING=False keeps the real SMTP path; this suite tests mail, not CSRF or HIBP.
+            CSRF_ENABLED=False, PASSWORD_BREACH_CHECK=False)
 
 try:
     # -------------------------------------------------------------- 3. the real send, end to end
@@ -134,7 +136,7 @@ try:
 
     # -------------------------------------------------------------- 4. the whole product flow over real SMTP
     c = app.test_client()
-    c.post("/register", data={"email": "realflow@example.com", "username": "realflow", "password": "pass1234"})
+    c.post("/register", data={"email": "realflow@example.com", "username": "realflow", "password": "Pass-phrase-4821"})
     c.post("/mfa/setup/start", data={"method": "email"})
     mail = inbox.messages[-1]
     code = __import__("re").search(r"\b(\d{6})\b", mail.get_payload()).group(1)
@@ -144,7 +146,7 @@ try:
     check("registration: the delivered code confirms the account and logs in", c.get("/orders").status_code == 200)
     c.post("/logout")
     n = len(inbox.messages)
-    c.post("/login", data={"email": "realflow@example.com", "password": "pass1234"})
+    c.post("/login", data={"email": "realflow@example.com", "password": "Pass-phrase-4821"})
     check("login: a code is mailed automatically", len(inbox.messages) == n + 1)
     code = __import__("re").search(r"\b(\d{6})\b", inbox.messages[-1].get_payload()).group(1)
     c.post("/mfa/verify/email", data={"code": code})
@@ -196,7 +198,7 @@ try:
     check("a real Gmail-style 535 reply gives the same hint plus the code", err535 and "535" in err535 and "App Password" in err535)
     check("...that never contains either password", err and "wrongwrongwrong1" not in err and APP_PASSWORD not in err)
     c = bad.test_client()
-    c.post("/register", data={"email": "bad@example.com", "username": "baduser", "password": "pass1234"})
+    c.post("/register", data={"email": "bad@example.com", "username": "baduser", "password": "Pass-phrase-4821"})
     r = c.post("/mfa/setup/start", data={"method": "email"}, follow_redirects=True)
     check("user sees a friendly message when the mail login fails", r.status_code == 200 and b"could not send the email" in r.data)
     check("no password appears in any application log line", all(APP_PASSWORD not in m and "wrongwrongwrong1" not in m for m in records))
