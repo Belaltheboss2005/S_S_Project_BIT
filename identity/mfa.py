@@ -19,7 +19,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect,
 from werkzeug.security import check_password_hash
 
 from services import mailer
-from identity import sessions
+from identity import recovery, sessions
 from identity.auth import finish_login, login_required
 from db import get_db
 
@@ -89,9 +89,71 @@ def record_failure(user, method):
     sessions.log_event("mfa_failed", user["id"], method)
 
 
+# --------------------------------------------------------------------------- registration decoy
+# Someone tried to register an address that already has a confirmed account. They are shown the
+# same pages as a genuine new sign-up, so the response does not reveal that the account exists.
+# Nothing here can ever log anyone in: no code is issued, every code is "wrong or expired", and
+# the real owner gets a notice email (at most one per hour) instead of a code.
+NOTICE_INTERVAL = 60 * 60
+
+
+def decoy():
+    entry = session.get("decoy")
+    if _fresh(entry):
+        return entry
+    session.pop("decoy", None)
+    return None
+
+
+def _decoy_send_notice(entry):
+    """Mirror issue_code(): same cooldown answers; email the owner instead of sending a code."""
+    now = _now()
+    if now - entry.get("sent", 0) < current_app.config["EMAIL_CODE_RESEND_SECONDS"]:
+        return "cooldown"
+    entry = dict(entry, sent=now)
+    session["decoy"] = entry
+    owner = _active_user(entry.get("uid")) if entry.get("uid") else None
+    if owner is None:
+        return "sent"
+    recent = get_db().execute(
+        "SELECT COUNT(*) AS c FROM security_events WHERE user_id = ? AND event = 'register_notice_sent'"
+        " AND ts >= ?", (owner["id"], now - NOTICE_INTERVAL)).fetchone()["c"]
+    if not recent:
+        try:
+            mailer.send_mail(
+                owner["email"], "Someone tried to sign up with your email",
+                "Someone just tried to create a new SecureShop account with this email address.\n\n"
+                "You already have an account, so nothing was changed. If this was you, simply log in "
+                "instead. If it was not you, you can ignore this message.\n")
+            sessions.log_event("register_notice_sent", owner["id"])
+        except mailer.MailError as exc:
+            current_app.logger.error("register notice could not be sent: %s", exc)
+    return "sent"
+
+
+def _decoy_page(entry):
+    if request.method == "POST":
+        if request.form.get("resend"):
+            report_issue(_decoy_send_notice(entry), "A new code was sent.")
+        else:
+            fails = entry.get("fails", 0) + 1
+            session["decoy"] = dict(entry, fails=fails)
+            if fails > current_app.config["MFA_MAX_FAILS"]:  # real flow: locked_out() on the 11th try
+                session.pop("decoy", None)
+                flash("Too many failed attempts. Please try again in 15 minutes.", "error")
+                return redirect(url_for("auth.login"))
+            flash("That code is wrong or expired.", "error")
+    owner = _active_user(entry.get("uid")) if entry.get("uid") else None
+    masked = mask_email(owner["email"]) if owner else "***"
+    return render_template("mfa_email.html", mode="setup", masked=masked)
+
+
 # --------------------------------------------------------------------------- email one-time codes
 def _code_hash(user_id, purpose, code):
-    key = current_app.config["SECRET_KEY"].encode("utf-8")
+    # Key separation: never use SECRET_KEY (which also signs the session cookie) directly; derive
+    # a sub-key that is only ever used for this one purpose.
+    master = current_app.config["SECRET_KEY"].encode("utf-8")
+    key = hmac.new(master, b"secureshop/email-code/v1", hashlib.sha256).digest()
     return hmac.new(key, f"{user_id}:{purpose}:{code}".encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -183,7 +245,11 @@ def finalize_setup(user, kind, method):
     sessions.log_event("mfa_enabled", user["id"], method)
     fresh = _active_user(user["id"])
     if kind == "login":
-        return complete_login(fresh, f"password+{method} (setup)")
+        nxt = complete_login(fresh, f"password+{method} (setup)")
+        if not recovery.remaining(user["id"]):
+            flash("Tip: create recovery codes on your Account page, so you can still sign in if you "
+                  "lose your passkey or email access.", "info")
+        return nxt
     session.pop("mfa_switch", None)
     # Changing a security factor ends every other login.
     sessions.revoke_all_for_user(user["id"], except_id=g.auth_session["id"], reason="mfa_change")
@@ -219,6 +285,8 @@ def can_register_passkey():
 @bp.route("/")
 def gate():
     user, kind = actor()
+    if user is None and decoy():
+        return render_template("mfa_choose.html")
     if user is None:
         flash("Please log in first.", "error")
         return redirect(url_for("auth.login"))
@@ -247,6 +315,35 @@ def verify_email():
     return redirect(url_for("mfa.gate"))
 
 
+@bp.route("/verify/recovery", methods=["POST"])
+def verify_recovery():
+    """Lost the passkey / no email access: a one-time recovery code replaces the second factor."""
+    user, kind = actor()
+    if user is None or kind != "login" or user["mfa_method"] is None:
+        abort(403)
+    if locked_out(user["id"]):
+        flash("Too many failed attempts. Please try again in 15 minutes.", "error")
+        session.pop("pending", None)
+        return redirect(url_for("auth.login"))
+    if recovery.consume(user["id"], request.form.get("recovery_code", "")):
+        left = recovery.remaining(user["id"])
+        sessions.log_event("recovery_code_used", user["id"], f"{left} left")
+        try:
+            mailer.send_mail(user["email"], "A SecureShop recovery code was used",
+                             "One of your recovery codes was just used to sign in to SecureShop "
+                             f"({left} left).\n\nIf this was not you, someone has your password and a "
+                             "recovery code: sign in, change your password and create new codes.\n")
+        except mailer.MailError as exc:
+            current_app.logger.error("recovery notice could not be sent: %s", exc)
+        nxt = complete_login(user, "password+recovery_code")
+        flash(f"Signed in with a recovery code. You have {left} left. If you lost your passkey, "
+              "switch your two-step method on the Account page.", "info")
+        return redirect(nxt)
+    record_failure(user, "recovery_code")
+    flash("That recovery code is not valid.", "error")
+    return redirect(url_for("mfa.gate"))
+
+
 @bp.route("/resend", methods=["POST"])
 def resend():
     user, kind = actor()
@@ -267,6 +364,12 @@ def begin_setup(user, kind, method):
 
 @bp.route("/setup/start", methods=["POST"])
 def setup_start():
+    entry = decoy()
+    if entry is not None and actor()[0] is None:
+        if request.form.get("method") not in METHODS:
+            abort(400)
+        _decoy_send_notice(entry)
+        return redirect(url_for("mfa.setup_confirm"))
     user, kind, _ = setup_context()
     if kind != "login":
         abort(403)
@@ -278,6 +381,9 @@ def setup_start():
 
 @bp.route("/setup/confirm", methods=["GET", "POST"])
 def setup_confirm():
+    d = decoy()
+    if d is not None and actor()[0] is None:
+        return _decoy_page(d)
     user, kind, entry = setup_context()
     method = entry.get("method")
     if method not in METHODS:

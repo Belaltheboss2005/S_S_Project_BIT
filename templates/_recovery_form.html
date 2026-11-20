@@ -1,0 +1,12 @@
+{# Shown on the second-factor page: a recovery code can replace the passkey / email code. #}
+<details class="recovery">
+  <summary>Lost your passkey or can't get the email? Use a recovery code</summary>
+  <form method="post" action="{{ url_for('mfa.verify_recovery') }}" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Recovery code
+      <input type="text" name="recovery_code" required maxlength="20" autocomplete="off"
+             autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
+    </label>
+    <button type="submit">Sign in with recovery code</button>
+  </form>
+</details>

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Choose a new password{% endblock %}
+{% block content %}
+{% if no_codes %}
+<h1>We need to verify your identity</h1>
+<p>This account has no recovery codes, so the password cannot be reset with email alone: whoever got into your mailbox would get your account too.</p>
+<p>Please contact SecureShop support. They will verify your identity before resetting anything.</p>
+{% else %}
+<h1>Choose a new password</h1>
+<p>Enter one of your recovery codes to prove it's you. It will be used up.</p>
+<form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Recovery code
+    <input type="text" name="recovery_code" required maxlength="20" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
+  </label>
+  <label>New password <input type="password" name="new_password" required minlength="{{ min_len }}" maxlength="128" autocomplete="new-password"></label>
+  <p class="muted">At least {{ min_len }} characters. A short phrase of several words works well.</p>
+  <button type="submit">Reset password</button>
+</form>
+{% endif %}
+<p><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+{% endblock %}

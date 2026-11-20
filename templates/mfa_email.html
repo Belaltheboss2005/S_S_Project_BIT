@@ -4,6 +4,7 @@
 <h1>{{ 'Confirm your email' if mode == 'setup' else 'Enter your verification code' }}</h1>
 <p>We sent a 6-digit code to <strong>{{ masked }}</strong>. It expires in 10 minutes.</p>
 <form method="post" action="{{ url_for('mfa.setup_confirm') if mode == 'setup' else url_for('mfa.verify_email') }}" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Code
     <input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
            autocomplete="one-time-code" required autofocus>
@@ -11,9 +12,11 @@
   <button type="submit">Verify</button>
 </form>
 <form method="post" action="{{ url_for('mfa.setup_confirm') if mode == 'setup' else url_for('mfa.resend') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if mode == 'setup' %}<input type="hidden" name="resend" value="1">{% endif %}
   <button type="submit" class="link-button">Send a new code</button>
 </form>
 <p class="muted">Codes are valid once. After 5 wrong tries a code stops working.</p>
+{% if mode == 'verify' %}{% include "_recovery_form.html" %}{% endif %}
 <p><a href="{{ url_for('auth.login') }}">Cancel and start over</a></p>
 {% endblock %}

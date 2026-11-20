@@ -6,6 +6,7 @@
 
 <h2>Profile</h2>
 <form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="action" value="profile">
   <label>Username <input type="text" name="username" value="{{ g.user['username'] }}" required minlength="3" maxlength="30"></label>
   <label>Full name <input type="text" name="full_name" value="{{ g.user['full_name'] }}" maxlength="100"></label>
@@ -16,15 +17,17 @@
 {% if g.user['auth_provider'] == 'local' %}
 <h2>Change password</h2>
 <form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="action" value="password">
   <label>Current password <input type="password" name="current_password" required autocomplete="current-password"></label>
-  <label>New password <input type="password" name="new_password" required minlength="8" autocomplete="new-password"></label>
+  <label>New password <input type="password" name="new_password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
   <button type="submit">Change password</button>
 </form>
 
 <h2>Two-step verification</h2>
 <p>Current method: <strong>{{ 'Passkey' if g.user['mfa_method'] == 'passkey' else 'Email code' }}</strong></p>
 <form method="post" action="{{ url_for('mfa.switch') }}" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Change to
     <select name="method">
       <option value="email" {% if g.user['mfa_method'] == 'passkey' %}selected{% endif %}>Email code</option>
@@ -34,6 +37,15 @@
   <label>Confirm with your password <input type="password" name="password" required autocomplete="current-password"></label>
   <button type="submit">Continue</button>
 </form>
+
+<h2>Recovery codes</h2>
+<p>{% if recovery_left %}You have <strong>{{ recovery_left }}</strong> unused recovery codes.{% else %}<strong>You have no recovery codes.</strong> Without them, losing your passkey or email access locks you out.{% endif %}</p>
+<form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="recovery_codes">
+  <label>Confirm with your password <input type="password" name="password" required autocomplete="current-password"></label>
+  <button type="submit">{{ 'Replace my recovery codes' if recovery_left else 'Create recovery codes' }}</button>
+</form>
 {% else %}
 <p class="muted">You sign in with Google, so your password and two-step verification are managed by your Google account.</p>
 {% endif %}
@@ -41,10 +53,10 @@
 <h2>Active sessions</h2>
 <div class="table-wrap">
 <table>
-  <thead><tr><th>Signed in</th><th>Last active</th><th>Network</th><th></th></tr></thead>
+  <thead><tr><th>Signed in</th><th>Last active</th><th>Last IP</th><th></th></tr></thead>
   <tbody>
   {% for s in active_sessions %}
-  <tr><td>{{ s['created_at']|ts }}</td><td>{{ s['last_seen']|ts }}</td><td>{{ s['net'] or 'any' }}</td>
+  <tr><td>{{ s['created_at']|ts }}</td><td>{{ s['last_seen']|ts }}</td><td>{{ s['ip'] or '?' }}</td>
       <td>{% if s['id'] == g.auth_session['id'] %}<strong>this device</strong>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
@@ -52,6 +64,7 @@
 </div>
 {% if active_sessions|length > 1 %}
 <form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="action" value="revoke_others">
   <button type="submit" class="danger">Sign out all other devices</button>
 </form>

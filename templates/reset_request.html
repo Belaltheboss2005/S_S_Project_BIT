@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Reset password{% endblock %}
+{% block content %}
+<h1>Reset your password</h1>
+<p>You will need two things: access to your email, and one of your recovery codes.</p>
+<form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+  <button type="submit">Email me a code</button>
+</form>
+<p class="muted">Signed up with Google? Use "Continue with Google" on the login page instead.</p>
+<p><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+{% endblock %}

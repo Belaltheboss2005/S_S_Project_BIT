@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes{% endblock %}
+{% block content %}
+<h1>Your recovery codes</h1>
+<p><strong>Save these now. They will not be shown again.</strong> Store them in a password manager or print them.</p>
+<p>Each code works once. Use one to sign in if you lose your passkey or email access, or (together with an emailed code) to reset a forgotten password. Your previous codes no longer work.</p>
+<ul class="codes">
+  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+</ul>
+<p><a class="button" href="{{ url_for('account.profile') }}">I have saved them</a></p>
+{% endblock %}
