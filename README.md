@@ -6,7 +6,7 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 380 checks across 8 suites |
+| Tests | 431 checks across 9 suites |
 | Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
 | Current state | Features + core defences working; Coverage Matrix, naive demos and reports still to finish |
 
@@ -37,7 +37,7 @@
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
-| Automated tests | ✅ Done | 380 passing across 8 suites |
+| Automated tests | ✅ / 🟡 | 431 checks across 9 suites; 1 known scan failure in `db.py:51` (see `docs/M2_security_notes.md` §3) |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits from every member still need verification |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
@@ -269,6 +269,9 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 24 | Lost second factor / help-desk social engineering | Single-use recovery codes (scrypt-hashed, shown once); reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
 | 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
 | 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
+| 27 | Integer overflow on IDs | Bounded `<int:>` converter (1..2⁶³−1) on every route; huge IDs are 404 instead of a 500 crash | `converters.py`, `app.py` | `test_m2_input_validation.py` |
+| 28 | Quantity / input bounds | ASCII-digit whitelist, qty 1–99, search 100 / category 50 / coupon 40 chars, email ≤254 never truncated, withdrawn products dropped | `cart/cart.py`, `catalog/catalog.py`, `identity/auth.py` | `test_m2_input_validation.py` |
+| 29 | Command injection / path traversal / SSRF / deserialization | N/A by construction, proven by AST scans: no shell or eval calls, no request-derived file paths, fixed https hosts only, no pickle/yaml; signed-JSON session | whole secure app | `test_m2_input_validation.py`; `docs/M2_security_notes.md` |
 
 ---
 
@@ -310,13 +313,17 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 
 ### 7.3 M2 — catalogue, cart, injection and input validation
 
-- [ ] Document **command injection / path traversal** as N/A for the secure app (no shell calls, no user-chosen file paths) and add a code-scan test.
-- [ ] Document **SSRF** as N/A (only fixed Google endpoints are contacted) and add a test that no endpoint fetches a user-supplied URL.
-- [ ] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
-- [ ] Email-truncation test from the labs (255-character address must be rejected, not silently truncated) — code already caps at 254.
-- [ ] Document buffer overflow / off-by-one as N/A (memory-safe language) with the bounds tests above as evidence.
-- [ ] Insecure-deserialization code-scan test (no `pickle`/`yaml` of user input; Flask session is signed JSON).
-- [ ] Log4Shell N/A note (no Java/JNDI; logging never evaluates user input).
+Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests: `tests/test_m2_input_validation.py`.
+
+- [x] **Command injection / path traversal** documented as N/A, with AST code-scan tests and live traversal requests.
+- [x] **SSRF** documented as N/A (only Google and HIBP fixed https hosts); scan proves no outbound URL comes from the request.
+- [x] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
+- [x] Email-truncation test from the labs: 255-character address rejected, not silently truncated.
+- [x] Buffer overflow / off-by-one documented as N/A, with edge tests as evidence.
+- [x] Insecure-deserialization scan (no `pickle`/`yaml`); forged and tampered session cookies ignored.
+- [x] Log4Shell N/A note.
+- [x] **Found and fixed:** IDs above 2⁶³−1 crashed every `<int:>` route with a 500 (`converters.py`); `cart.update` accepted withdrawn products; `int()` accepted Unicode digits as quantities.
+- [ ] Naive-vs-defended demo and saved evidence for each item above (README §7 rule; steps in `docs/M2_security_notes.md` §4).
 
 ### 7.4 M3 — commerce, admin, logging and business logic
 
@@ -386,9 +393,10 @@ python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone
 python tests/test_google.py              # 37  state/nonce/PKCE, linking, pre-hijack
 python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live payloads + CSP
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
+python tests/test_m2_input_validation.py # 51  cmd injection, traversal, SSRF, deserialization scans; bounds
 ```
 
-**380 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**431 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
@@ -425,3 +433,7 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 ### Omar Ahmed
 
 ### Omar Gaafar
+
+- **M2 input validation:** added `tests/test_m2_input_validation.py` (51 checks): AST scans proving no command injection, path traversal, SSRF or insecure deserialization paths, plus live bounds tests for IDs, quantities, search text, email length and coupon codes.
+- **Fixes:** bounded `<int:>` URL converter so oversized IDs return 404 instead of crashing with `OverflowError` (`converters.py`); strict ASCII quantity parsing and withdrawn-product handling in `cart/cart.py`.
+- **Docs:** `docs/M2_security_notes.md` with matrix rows, N/A justifications, findings and demo steps.
