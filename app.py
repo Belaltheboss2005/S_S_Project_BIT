@@ -115,4 +115,4 @@ if __name__ == "__main__":
             db.init_db()
         db.migrate_auth_schema()
     # debug=False: the Werkzeug debugger allows code execution and must never be exposed.
-    app.run(host="localhost", port=5000, debug=False, ssl_context="adhoc" if https else None)
+    app.run(host="127.0.0.1", port=5000, debug=False, ssl_context="adhoc" if https else None)

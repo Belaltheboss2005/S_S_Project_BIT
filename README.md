@@ -132,14 +132,16 @@ A normal Gmail account sends ~500 messages/day. The password is never logged. If
 
 1. Create a project at <https://console.cloud.google.com/> named `SecureShop`.
 2. Configure the OAuth consent screen: External, app name `SecureShop`, support email, default scopes. Leave it in **Testing** and add every teammate's Gmail as a Test user.
-3. Create an OAuth client (Web application) with exactly this redirect URI:
+3. Create an OAuth client (Web application) and register the callback URI(s) you intend to use:
 
    ```text
    http://localhost:5000/auth/google/callback
+   https://localhost:5000/auth/google/callback
    ```
 
-4. Copy the Client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-5. Restart `python app.py`.
+   Registering both is okay, but the app uses only the one set in `GOOGLE_REDIRECT_URI`; it must match the running protocol exactly.
+4. Copy the Client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. For HTTP, keep the default `http://localhost:5000/auth/google/callback` and run `python app.py`.
+5. To test HTTPS locally, set `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `SESSION_COOKIE_SECURE=1`, and `WEBAUTHN_ORIGIN=https://localhost:5000`, then run `python app.py --https`. The local HTTPS certificate is self-signed, so the browser will show a certificate warning.
 
 `redirect_uri_mismatch` means the registered URI differs from `GOOGLE_REDIRECT_URI`. `access_denied` usually means the Gmail is not on the Test users list.
 
@@ -409,6 +411,9 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 ## Updates
 
 ### Belal
+
+- **Google OAuth callback troubleshooting:** confirmed that Google may have both HTTP and HTTPS callback URLs registered, but each app run sends only its configured `GOOGLE_REDIRECT_URI`; the scheme, host, port, and path must match. Documented HTTP and local HTTPS startup settings. The app binds explicitly to `127.0.0.1` while users access it as `localhost`.
+- **Verification and test isolation:** checked that both local protocol profiles serve the callback and that Google sign-in starts with the configured redirect URI. Updated `tests/test_google.py` to specify its expected callback instead of inheriting a developer's `.env`; all 37 Google OAuth checks pass.
 
 ### John
 
