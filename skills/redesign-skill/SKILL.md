@@ -1,52 +1,52 @@
 ---
 name: redesign-existing-projects
-description: Audit và redesign UI dev/SaaS/dashboard — 4 mode Refresh/Refactor/Rebrand/Rebuild. Không phá chức năng, route, field.
+description: Audits and redesigns dev/SaaS/dashboard UIs using Refresh, Refactor, Rebrand, or Rebuild without breaking features, routes, or fields.
 ---
 
 # DMCTN Redesign Skill (v0.3)
 
-Dùng khi dự án **đã có UI** (SaaS, dashboard, devtool, docs, agent workspace) và cần nâng cấp.
+Use this skill when a project **already has UI**—such as SaaS, dashboards, devtools, docs, or agent workspaces—and needs improvement.
 
-**Luật:** Không code ngay. Audit + chọn mode + output bắt buộc trước.
+**Rule:** Do not code immediately. Complete the audit, choose a mode, and produce the required output first.
 
-Tham chiếu: `skills/taste-skill/SKILL.md` (preset **Redesign Existing UI**), `.cursor/rules/dmctn-taste-gate.mdc`.
+Reference: `skills/taste-skill/SKILL.md` (preset **Redesign Existing UI**) and `.cursor/rules/dmctn-taste-gate.mdc`.
 
 ---
 
-## Redesign modes (chọn một)
+## Redesign modes (choose one)
 
-| Mode | Mô tả | Khi dùng |
+| Mode | Description | When to use |
 |------|--------|----------|
-| **Refresh** | Làm mới nhẹ: spacing, color, type, micro-components; **giữ layout chính** | UI ổn structure, chỉ “cũ” |
-| **Refactor** | Sửa structure/hierarchy, nhóm lại section; **giữ flow & route** | UX lộn, nhưng feature set ổn |
-| **Rebrand** | Đổi visual identity (màu, font, tone); **giữ chức năng & layout shell** | Brand mới, flow giữ |
-| **Rebuild** | Dựng lại UI khi bản cũ quá yếu; vẫn **map 1:1 feature** | Legacy không cứu được bằng refresh |
+| **Refresh** | Make small updates to spacing, color, type, and micro-components while **preserving the main layout** | The UI structure is sound but visually outdated |
+| **Refactor** | Improve structure and hierarchy and regroup sections while **preserving flow and routes** | UX is messy but the feature set is sound |
+| **Rebrand** | Change visual identity, including colors, fonts, and tone, while **preserving features and layout shell** | A new brand, with existing flows retained |
+| **Rebuild** | Recreate the UI when the old version is too weak, while maintaining **feature-by-feature parity** | Legacy UI cannot be rescued by refresh |
 
-**Không dùng Rebuild** trừ khi user/brief xác nhận rủi ro.
+**Do not use Rebuild** unless the user or brief confirms the risk.
 
 ---
 
-## Audit (trước mode)
+## Audit (before choosing a mode)
 
 - Route / screen inventory
-- Chức năng đang chạy (không được mất)
-- Lỗi thị giác, UX, mobile, a11y, performance
-- Điểm **không được phá** (API, field name, deep links, permissions)
+- Working features that must remain intact
+- Visual, UX, mobile, accessibility, and performance issues
+- **Protected points**: APIs, field names, deep links, and permissions
 
 ---
 
 ## Anti-slop (redesign)
 
-Không “redesign” thành:
+Do not turn a redesign into:
 
 - generic SaaS hero + 3 cards
-- gradient AI + glass toàn trang
-- đổi tên menu/route làm user lạc
-- bỏ loading/empty/error
+- AI gradients + glass across the entire page
+- renaming menus/routes and disorienting users
+- removing loading/empty/error states
 
 ---
 
-## Output bắt buộc
+## Required output
 
 ```text
 CURRENT_UI_INVENTORY:
@@ -56,7 +56,7 @@ KEEP:
 - ...
 
 REMOVE:
-- ... (lý do; không xóa chức năng ẩn)
+- ... (reason; do not remove hidden functionality)
 
 IMPROVE:
 - ...
@@ -78,24 +78,24 @@ BEFORE_AFTER_REVIEW:
 VERDICT: PASS_TO_CODE | NEEDS_MORE_AUDIT
 ```
 
-Sau implement: chạy `skills/ui-review-skill/SKILL.md` cho Design QA Score.
+After implementation, run `skills/ui-review-skill/SKILL.md` for the Design QA Score.
 
 ---
 
 ## PASS / FAIL
 
-**PASS** khi: mode phù hợp; keep/improve có lý do; không mất chức năng; hierarchy tốt hơn measurable.
+**PASS** when the mode is appropriate, keep/improve decisions are justified, functionality remains intact, and hierarchy improves measurably.
 
-**FAIL** khi: mất route/field/state; chỉ đổi màu; rebuild không có inventory; mobile/a11y tệ hơn trước.
+**FAIL** when routes/fields/states are lost, only colors change, rebuild proceeds without inventory, or mobile/accessibility is worse.
 
 ---
 
-## Quy trình
+## Workflow
 
 1. Inventory + audit.
-2. Chọn mode (mặc định **Refresh** nếu không chắc).
+2. Choose a mode (default to **Refresh** if uncertain).
 3. Keep / Remove / Improve list.
 4. Risk + implementation plan.
 5. Taste Gate + Pre-Flight (`taste-skill`).
-6. Code tăng dần theo component.
-7. Before/after review + UI Review Skill nếu cần.
+6. Implement incrementally by component.
+7. Complete before/after review and use the UI Review Skill if needed.

@@ -420,12 +420,13 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 
 ### Belal
 
+- **Application and baseline defenses:** protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
+
 - **Google OAuth callback troubleshooting:** confirmed that Google may have both HTTP and HTTPS callback URLs registered, but each app run sends only its configured `GOOGLE_REDIRECT_URI`; the scheme, host, port, and path must match. Documented HTTP and local HTTPS startup settings. The app binds explicitly to `127.0.0.1` while users access it as `localhost`.
 - **Verification and test isolation:** checked that both local protocol profiles serve the callback and that Google sign-in starts with the configured redirect URI. Updated `tests/test_google.py` to specify its expected callback instead of inheriting a developer's `.env`; all 37 Google OAuth checks pass.
 
 ### John
 
-- **Application and baseline defenses:** built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo, and protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
 - **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
 - **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
 - **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying additive startup migrations for `revoked_reason`, `ip`, `travel_alerted`, and `recovery_codes`, preserving existing rows.
@@ -434,6 +435,17 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 ### Mohamed Hesham
 
 ### Mohamed Ashraf
+
+- **Application and baseline defenses:**
+Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo.
+
+- **Analysis summary:** the latest commit contained 22 changed files across three areas: a storefront redesign, Python-compatible password hashing, and repository design guidance. The most important finding was that password recovery and account code assumed scrypt was always available; the implementation now selects scrypt when supported and PBKDF2-SHA256 when it is not.
+- **Storefront refresh:** replaced the basic catalogue view with a more structured shop hero, search and category filters, accessible product cards, category artwork, improved empty states, and an expanded product-detail layout. Updated the shared header/footer and added responsive CSS for mobile, tablet, and desktop.
+- **Password compatibility:** added `identity/password_hash.py` as the shared hashing wrapper. The app now uses scrypt when `hashlib.scrypt` is available and falls back to salted PBKDF2-SHA256 with 600,000 iterations. All password, MFA, recovery, reset, account, Google-login, and database seed paths use the wrapper.
+- **Server improvements:** added `--port` support to `app.py`, allowing the development server port to be overridden while keeping port 5000 as the default.
+- **Tests and security documentation:** updated `test_m1_hardening.py` to verify recovery-code hashes for both supported algorithms and clarified the scrypt/PBKDF2 fallback in `README.md` and `docs/M1_security_notes.md`.
+- **UI development guidance:** added `AGENTS.md`, the DMCTN Cursor Taste Gate, and brand, redesign, and taste skill documents. These files require design-read, responsive, accessibility, and anti-generic-AI checks before frontend implementation.
+- **Documentation cleanup:** converted the non-English instructional prose in the Cursor rule, prompt example, and UI skill documents to English while preserving technical names, routes, and commands.
 
 ### Omar Ahmed
 

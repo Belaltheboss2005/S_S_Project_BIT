@@ -1,21 +1,21 @@
 ---
 name: brandkit
-description: Skill tạo/định hướng brand kit: màu, chữ, logo vibe, mockup, không chỉ làm đẹp bề mặt.
+description: Creates a brand kit covering color, typography, logo vibe, mockups, and visual direction beyond surface styling.
 ---
 
 # Brandkit Skill VI
 
-Dùng khi cần định hình thương hiệu trước UI.
+Use this skill to establish a brand direction before UI work.
 
-## Thành phần brand kit
+## Brand kit components
 
-- định vị: ai dùng, vì sao tin
-- cảm giác: mạnh, gần gũi, cao cấp, kỹ thuật, dân dụng, cộng đồng
-- màu chính/phụ/trung tính
-- typography: heading/body/mono nếu cần
+- positioning: who uses it and why they can trust it
+- feeling: strong, approachable, premium, technical, practical, or community-focused
+- primary, secondary, and neutral colors
+- typography: heading, body, and mono when needed
 - icon style
-- ảnh/minh hoạ style
-- quy tắc không dùng
+- illustration/photo style
+- usage exclusions
 
 ## Output
 
@@ -28,38 +28,38 @@ UI_APPLICATION: ...
 DO_NOT_USE: ...
 ```
 
-## Với listing Marketplace / devtool
+## For marketplace listings and devtools
 
-Ưu tiên rõ ràng, đáng tin, thực tế — screenshot thật, changelog rõ, không quá “startup giả”. Bằng chứng thật (repo, license, publisher) mạnh hơn mockup bóng bẩy.
+Prioritize clarity, trust, and practical evidence: real screenshots, clear changelogs, and no fake-startup polish. Real repository, license, and publisher evidence is stronger than glossy mockups.
 
-## Quy trình bắt buộc
+## Required workflow
 
-1. Đọc brief và inventory hiện có.
-2. Xác định người dùng thật, không thiết kế theo gu mơ hồ.
-3. Chọn cảm giác thương hiệu trước khi chọn màu/component.
-4. Đặt ba biến: `DESIGN_VARIANCE`, `MOTION_INTENSITY`, `VISUAL_DENSITY`.
-5. Chỉ dùng hiệu ứng nếu nó giúp người dùng hiểu hoặc thao tác tốt hơn.
-6. Thiết kế mobile-first, sau đó mới mở rộng desktop.
-7. Trả về PASS/FAIL rõ ràng trước khi code.
+1. Read the brief and existing inventory.
+2. Identify real users instead of designing from vague personal taste.
+3. Choose the brand feeling before choosing colors or components.
+4. Set `DESIGN_VARIANCE`, `MOTION_INTENSITY`, and `VISUAL_DENSITY`.
+5. Use effects only when they improve understanding or interaction.
+6. Design mobile-first, then expand to desktop.
+7. Return clear PASS/FAIL criteria before coding.
 
-## Anti-slop mặc định
+## Default anti-slop rules
 
-Không mặc định dùng:
+Do not default to:
 
-- gradient tím/xanh kiểu AI SaaS
-- hero căn giữa + subtitle + 2 CTA + mockup lơ lửng
-- 3 feature card ngang giống nhau
-- glassmorphism toàn bộ giao diện
-- font Inter/slate mặc định khi không có lý do
-- icon/emoji lộn xộn
-- animation vô hạn gây phân tâm
+- purple/cyan AI-SaaS gradients
+- centered hero + subtitle + two CTAs + floating mockup
+- three identical horizontal feature cards
+- glassmorphism across the entire interface
+- default Inter/slate fonts without justification
+- mixed icons and emoji
+- distracting infinite animation
 
-## Output trước khi làm
+## Output before implementation
 
 ```text
 DESIGN_READ: ...
 DIALS: variance/motion/density = ...
 PLAN: ...
 ANTI_SLOP_RISKS: ...
-VERDICT: PASS_TO_CODE hoặc NEEDS_BRIEF
+VERDICT: PASS_TO_CODE or NEEDS_BRIEF
 ```

@@ -1,13 +1,13 @@
 ---
-description: DMCTN Taste Gate R2 — Design Director flow trước khi code UI
+description: DMCTN Taste Gate R2 — Design Director flow before writing UI code
 alwaysApply: false
 ---
 
 # DMCTN Taste Gate R2
 
-Áp dụng khi task liên quan **UI / frontend / web / app / dashboard / landing / devtool / docs site / agent workspace**.
+Apply this rule when the task involves **UI, frontend, web, app, dashboard, landing, devtool, docs, or agent workspace** work.
 
-**Không code ngay.** Trả đủ block dưới đây trước khi sửa file.
+**Do not code immediately.** Return the complete block below before editing a file.
 
 ---
 
@@ -16,16 +16,16 @@ alwaysApply: false
 ```text
 DESIGN_READ:
 - Product type: (SaaS / devtool / admin dashboard / docs / agent UI / app shell / marketing / redesign)
-- Target user: (dev / PM / ops / end user — cụ thể)
-- User intent: (họ muốn làm gì trên màn hình này?)
-- Primary action: (1 hành động chính phải nổi bật)
-- Content hierarchy: (thứ tự ưu tiên nội dung)
-- Technical constraints: (stack, DS có sẵn, a11y, perf, không đổi route/API)
+- Target user: (dev / PM / ops / end user — be specific)
+- User intent: (what should the user accomplish on this screen?)
+- Primary action: (the one action that should stand out)
+- Content hierarchy: (priority order of the content)
+- Technical constraints: (stack, existing design system, accessibility, performance, route/API stability)
 ```
 
-Một dòng tóm tắt bắt buộc:
+A summary line is required:
 
-> Đọc brief này là: `<product type>` cho `<user>`, intent `<intent>`, nghiêng về `<style/system>`.
+> This brief describes a `<product type>` for `<user>` with the intent `<intent>`, leaning toward `<style/system>`.
 
 ---
 
@@ -33,12 +33,12 @@ Một dòng tóm tắt bắt buộc:
 
 ```text
 TASTE_DIRECTION:
-- Developer preset: (chọn 1 từ skills/taste-skill — Developer Preset Pack)
+- Developer preset: (choose one from skills/taste-skill — Developer Preset Pack)
 - Visual density: (1-10)
 - Motion level: (1-10)
 - Color direction: (neutral / brand-tinted / high-contrast dev / monochrome)
-- Typography direction: (sans editorial / geometric / mono-accent — không mặc định Inter)
-- Component direction: (flat / bordered / elevated minimal — không glass toàn trang)
+- Typography direction: (editorial sans / geometric / mono-accent — do not default to Inter)
+- Component direction: (flat / bordered / elevated minimal — do not use glass across the page)
 DIALS:
 - DESIGN_VARIANCE: (1-10)
 - MOTION_INTENSITY: (1-10)
@@ -51,11 +51,11 @@ DIALS:
 
 ```text
 UI_PLAN:
-- Layout structure: (grid, sidebar+main, split, bento — lý do)
+- Layout structure: (grid, sidebar + main, split, bento — explain why)
 - Component list: (navbar, hero, cards, table, form, …)
 - Responsive plan: (mobile-first; breakpoints 360 / 768 / 1280)
 - Accessibility plan: (focus, contrast, headings, labels, reduced-motion)
-- State plan: (loading / empty / error / success cho từng vùng chính)
+- State plan: (loading / empty / error / success for each primary region)
 - Edge cases: (no data, long text, overflow, keyboard-only)
 ```
 
@@ -63,7 +63,7 @@ UI_PLAN:
 
 ## 4. PRE-FLIGHT CHECK LITE
 
-Trả lời **YES/NO** từng mục:
+Answer **YES/NO** for every item:
 
 ```text
 PRE_FLIGHT_LITE:
@@ -79,31 +79,31 @@ PRE_FLIGHT_LITE:
 10. Verdict: PASS_TO_CODE / NEEDS_MORE_BRIEF
 ```
 
-Chỉ `PASS_TO_CODE` mới được sửa UI.
+Only `PASS_TO_CODE` permits UI edits.
 
 ---
 
 ## 5. ANTI-SLOP CHECK
 
-FAIL nếu dự định dùng (không có lý do rõ):
+FAIL if the plan uses any of the following without a clear reason:
 
-- gradient tím/cyan AI mặc định
-- glassmorphism vô nghĩa
-- 3 feature card ngang rập khuôn
-- CTA glow vô lý
+- default purple/cyan AI gradient
+- meaningless glassmorphism
+- three generic horizontal feature cards
+- unjustified glowing CTA
 - generic SaaS hero (centered headline + 2 CTA + floating mockup)
-- emoji/icon lộn xộn
-- animation loop vô nghĩa
-- stock copy chung chung (“revolutionary”, “seamless”, “elevate”)
-- Inter + slate + rounded card mặc định khi không cần
+- mixed emoji/icons
+- meaningless looping animation
+- generic stock copy (“revolutionary”, “seamless”, “elevate”)
+- Inter, slate, and rounded cards by default when unjustified
 
 ```text
-ANTI_SLOP_RISKS: (liệt kê rủi ro + cách tránh)
+ANTI_SLOP_RISKS: (list risks and how to avoid them)
 ```
 
 ---
 
-## 6. SELF REVIEW (trước khi chốt design / trước PR)
+## 6. SELF REVIEW (before finalizing the design or opening a PR)
 
 ```text
 SELF_REVIEW:
@@ -116,28 +116,28 @@ SELF_REVIEW:
 - Verdict: PASS_TO_CODE / NEEDS_POLISH / NEEDS_REDESIGN
 ```
 
-Sau khi code xong: dùng `skills/ui-review-skill/SKILL.md` cho **Design QA Score** nếu cần.
+After implementation, use `skills/ui-review-skill/SKILL.md` for the **Design QA Score** when needed.
 
 ---
 
-## Design system (gợi ý nhanh)
+## Design system (quick guidance)
 
-Nếu brief khớp hệ chính thức — **dùng package đúng**, không tự bịa CSS:
+If the brief matches an established system, **use that package** rather than inventing CSS:
 
 - Enterprise / Microsoft → Fluent UI
 - Material-flavored → Material 3
 - Shopify admin → Polaris
 - GitHub/devtool → Primer
 - Trust/public → GOV.UK / USWDS
-- Indie SaaS → Tailwind + component sở hữu (shadcn nếu cần — customize, không default)
+- Indie SaaS → Tailwind + owned components (customize shadcn when needed; do not use defaults)
 
-**Một hệ thống mỗi project.**
+**Use one design system per project.**
 
 ---
 
-## Nguyên tắc DMCTN
+## DMCTN principles
 
-- Local-only mindset; không đọc secret/token
-- Mobile-first; dashboard không màu mè quá mức
-- Mọi thay đổi có tiêu chí PASS/FAIL
-- Tham chiếu: `skills/taste-skill/SKILL.md`, `skills/component-taste/SKILL.md`
+- Local-only mindset; do not read secrets or tokens
+- Mobile-first; keep dashboards restrained
+- Every change needs PASS/FAIL criteria
+- References: `skills/taste-skill/SKILL.md`, `skills/component-taste/SKILL.md`

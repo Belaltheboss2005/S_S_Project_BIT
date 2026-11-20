@@ -1,25 +1,25 @@
 # AGENTS.md - DMCTN Taste Gate R2
 
-Trước khi code UI/frontend, agent phải chạy **Taste Gate R2** (`.cursor/rules/dmctn-taste-gate.mdc`).
+Before writing UI/frontend code, the agent must run **Taste Gate R2** (`.cursor/rules/dmctn-taste-gate.mdc`).
 
-Skills: `skills/taste-skill`, `skills/component-taste`, `skills/ui-review-skill` (sau khi có UI).
+Skills: `skills/taste-skill`, `skills/component-taste`, `skills/ui-review-skill` (after UI implementation).
 
-## 1. Design Read (bắt buộc)
+## 1. Design Read (required)
 
 Block: product type, target user, intent, primary action, hierarchy, constraints.
 
-Một dòng tóm tắt:
+A summary line:
 
-> Đọc brief này là: `<loại trang/app>` cho `<người dùng>`, intent `<…>`, nghiêng về `<hệ/phong cách>`.
+> This brief describes a `<page/app type>` for `<user>`, with the intent `<…>`, leaning toward `<system/style>`.
 
-Không code trước khi có block + dòng tóm tắt.
+Do not code before producing the block and summary line.
 
-## 2. Taste Direction + Ba nút chỉnh
+## 2. Taste Direction and Three Dials
 
-- Chọn **một** Developer Preset từ `skills/taste-skill` (dev/SaaS/dashboard/devtool/docs/agent UI).
+- Choose **one** Developer Preset from `skills/taste-skill` (dev/SaaS/dashboard/devtool/docs/agent UI).
 - `DESIGN_VARIANCE`, `MOTION_INTENSITY`, `VISUAL_DENSITY` (1-10).
 
-Mặc định sản phẩm thực dụng:
+Default for practical products:
 
 ```text
 DESIGN_VARIANCE: 5-7
@@ -30,25 +30,25 @@ VISUAL_DENSITY: 5-7
 ## 3. UI Plan + Pre-Flight Check Lite
 
 - UI Plan: layout, components, responsive, a11y, states, edge cases.
-- Pre-Flight: 10 câu YES/NO → chỉ `PASS_TO_CODE` mới được sửa UI.
+- Pre-Flight: 10 YES/NO questions; only `PASS_TO_CODE` permits UI edits.
 
-## 4. Luật chống giao diện AI rập khuôn
+## 4. Anti-generic-AI-UI rules
 
-FAIL nếu: generic SaaS hero, 3 card ngang, gradient AI, glass vô nghĩa, CTA glow, Inter/slate mặc định, emoji/icon lộn xộn, animation khoe, mobile khó dùng, thiếu loading/empty/error.
+FAIL for: generic SaaS heroes, three-card rows, AI gradients, meaningless glass, glowing CTAs, default Inter/slate styling, mixed emoji/icons, showy animation, poor mobile usability, or missing loading/empty/error states.
 
-## 5. Luật sản phẩm thật
+## 5. Real-product rules
 
 - mobile-first (360 / 768 / 1280)
-- trạng thái loading/empty/error/success
+- Loading/empty/error/success states
 - semantic heading, keyboard/focus, contrast
-- không layout shift lớn; không che nội dung chính
+- No significant layout shift; do not obscure primary content
 
-## 6. Web public / auth (khi áp dụng)
+## 6. Public web and authentication (when applicable)
 
-- SEO/metadata/OG khi public
-- validation, CSRF/session, không log secret/token, không key trên frontend
+- SEO/metadata/OG for public pages
+- Validation, CSRF/session handling, no secret/token logging, no keys in the frontend
 
-## 7. Output trước khi code
+## 7. Output before coding
 
 ```text
 DESIGN_READ: ...
@@ -60,6 +60,6 @@ ANTI_SLOP_RISKS: ...
 VERDICT: PASS_TO_CODE | NEEDS_MORE_BRIEF
 ```
 
-## 8. Sau khi có UI
+## 8. After UI implementation
 
-Dùng `skills/ui-review-skill` — **Design QA Score** (100) + verdict READY / NEEDS_POLISH / NEEDS_REDESIGN / FAIL.
+Use `skills/ui-review-skill` — **Design QA Score** (100) + verdict READY / NEEDS_POLISH / NEEDS_REDESIGN / FAIL.

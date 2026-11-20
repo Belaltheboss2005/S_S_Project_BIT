@@ -1,38 +1,38 @@
 ---
 name: design-taste-frontend
-description: Design Director Core — chống UI AI rập khuôn cho dev/SaaS/dashboard/devtool/docs/agent UI. Design Read → Taste Direction → UI Plan → Pre-Flight → code.
+description: Design Director Core — prevents generic AI-style UI for dev/SaaS/dashboard/devtool/docs/agent interfaces. Design Read → Taste Direction → UI Plan → Pre-Flight → code.
 ---
 
 # DMCTN Taste Skill — Design Director Core (v0.3)
 
-Dùng cho **developer, frontend, dashboard, SaaS, devtool, docs, AI agent workspace, app UI**.  
-Không dùng preset ngành cá nhân (điện máy, sửa chữa, cửa hàng địa phương) trong core — chỉ tham chiếu brief người dùng nếu họ tự mô tả.
+Use this skill for **developer, frontend, dashboard, SaaS, devtool, docs, AI agent workspace, and app UI** work.
+Do not use vertical-industry presets (electronics, repair, local retail) in the core; reference the user's brief only when they describe it themselves.
 
-**Luật:** Không code UI trước khi hoàn thành **Pre-Flight Check Lite** với `PASS_TO_CODE`.
+**Rule:** Do not write UI code before completing **Pre-Flight Check Lite** with `PASS_TO_CODE`.
 
-Tham chiếu gate: `.cursor/rules/dmctn-taste-gate.mdc` (R2).
+Reference gate: `.cursor/rules/dmctn-taste-gate.mdc` (R2).
 
 ---
 
-## 0. Design Read (bắt buộc)
+## 0. Design Read (required)
 
-Trước khi sửa file, đọc và trả block:
+Before editing a file, read and return this block:
 
 ```text
 DESIGN_READ:
 - Product type: (SaaS / devtool console / admin dashboard / docs portal / agent workspace / marketing dev / redesign / mobile utility)
-- Target user: (dev / PM / ops / end user — cụ thể)
-- User intent: (họ muốn làm gì trên màn hình này?)
-- Primary action: (1 hành động chính)
-- Content hierarchy: (thứ tự ưu tiên nội dung)
-- Technical constraints: (stack, DS có sẵn, a11y, perf, không đổi API/route)
+- Target user: (dev / PM / ops / end user — be specific)
+- User intent: (what should the user accomplish on this screen?)
+- Primary action: (one primary action)
+- Content hierarchy: (priority order of the content)
+- Technical constraints: (stack, existing design system, accessibility, performance, API/route stability)
 ```
 
-Một dòng tóm tắt:
+A summary line:
 
-> Đọc brief này là: `<product type>` cho `<user>`, intent `<intent>`, nghiêng về `<style/system>`.
+> This brief describes a `<product type>` for `<user>`, with the intent `<intent>`, leaning toward `<style/system>`.
 
-Tín hiệu bổ sung: tài sản có sẵn (logo, màu, font, UI hiện tại), ràng buộc (a11y, pháp lý, tốc độ).
+Additional signals: available assets (logo, colors, fonts, current UI) and constraints (accessibility, legal requirements, speed).
 
 ---
 
@@ -40,21 +40,21 @@ Tín hiệu bổ sung: tài sản có sẵn (logo, màu, font, UI hiện tại),
 
 ```text
 TASTE_DIRECTION:
-- Developer preset: (chọn 1 từ § Developer Preset Pack)
+- Developer preset: (choose one from the Developer Preset Pack)
 - Visual density: (1-10)
 - Motion level: (1-10)
 - Color direction:
 - Typography direction:
 - Component direction:
 DIALS:
-- DESIGN_VARIANCE: (1-10) — 1 an toàn, 10 phá cách
-- MOTION_INTENSITY: (1-10) — 1 tĩnh, 10 cinematic
-- VISUAL_DENSITY: (1-10) — 1 thoáng, 10 dày
+- DESIGN_VARIANCE: (1-10) — 1 is safe, 10 is unconventional
+- MOTION_INTENSITY: (1-10) — 1 is static, 10 is cinematic
+- VISUAL_DENSITY: (1-10) — 1 is spacious, 10 is dense
 ```
 
-Gợi ý dial theo ngữ cảnh **dev**:
+Suggested dials by **developer** context:
 
-| Ngữ cảnh | Variance | Motion | Density |
+| Context | Variance | Motion | Density |
 |---|---:|---:|---:|
 | Devtool console | 5-6 | 2-4 | 6-7 |
 | SaaS product | 6-7 | 3-5 | 4-5 |
@@ -82,7 +82,7 @@ UI_PLAN:
 
 ## 3. Pre-Flight Check Lite
 
-Trả **YES/NO** từng mục:
+Return **YES/NO** for every item:
 
 ```text
 PRE_FLIGHT_LITE:
@@ -102,17 +102,17 @@ PRE_FLIGHT_LITE:
 
 ## 4. Anti-Slop Check
 
-FAIL nếu dự định (không có lý do rõ):
+FAIL if the plan includes any of the following without a clear reason:
 
-- gradient tím/cyan AI mặc định
-- glassmorphism vô nghĩa
-- 3 feature card ngang rập khuôn
-- CTA glow vô lý
-- generic SaaS hero (headline + 2 CTA + mockup lơ lửng)
-- emoji/icon lộn xộn
-- animation loop vô nghĩa
+- default purple/cyan AI gradient
+- meaningless glassmorphism
+- three generic horizontal feature cards
+- unjustified glowing CTA
+- generic SaaS hero (headline + two CTAs + floating mockup)
+- mixed emoji/icons
+- meaningless looping animation
 - stock copy (“revolutionary”, “seamless”, “elevate”)
-- Inter + slate + rounded card mặc định khi không cần
+- Inter, slate, and rounded cards by default when unjustified
 
 ```text
 ANTI_SLOP_RISKS: ...
@@ -120,37 +120,37 @@ ANTI_SLOP_RISKS: ...
 
 ---
 
-## 5. Design system map (chọn một)
+## 5. Design system map (choose one)
 
 - Microsoft / enterprise → Fluent UI
 - Material-flavored → Material 3
 - Shopify admin → Polaris
 - GitHub / devtool → Primer-style
 - Trust / public sector → GOV.UK / USWDS-style
-- Indie SaaS / custom → Tailwind + component sở hữu (customize shadcn, không default)
+- Indie SaaS / custom → Tailwind + owned components (customize shadcn; do not use it unchanged)
 
-**Một hệ thống mỗi project.**
+**Use one system per project.**
 
 ---
 
 ## 6. Typography & layout
 
-- Không mặc định Inter.
-- Heading có nhịp; body ~60-75 ký tự/dòng; tối đa 2 họ font có lý do.
-- Grid có nhịp; một điểm nhớ thị giác; không mọi section = title + paragraph + card.
-- Mobile-first; desktop mở rộng có chủ đích.
+- Do not default to Inter.
+- Give headings rhythm; keep body text around 60-75 characters per line; use at most two font families with a reason.
+- Give the grid rhythm; create one visual anchor; do not make every section title + paragraph + card.
+- Mobile-first; extend to desktop deliberately.
 
 ---
 
 ## 7. Motion
 
-- Motion phục vụ dẫn mắt / phản hồi / chuyển trạng thái.
-- `prefers-reduced-motion` bắt buộc.
-- Không loop vô hạn trừ khi phục vụ hiểu nội dung.
+- Motion should guide attention, provide feedback, or communicate state changes.
+- `prefers-reduced-motion` is required.
+- Do not loop indefinitely unless it helps explain content.
 
 ---
 
-## 8. Self Review (trước PR / chốt design)
+## 8. Self Review (before PR or design finalization)
 
 ```text
 SELF_REVIEW:
@@ -163,13 +163,13 @@ SELF_REVIEW:
 - Verdict: PASS_TO_CODE / NEEDS_POLISH / NEEDS_REDESIGN
 ```
 
-Sau khi có UI: dùng `skills/ui-review-skill/SKILL.md` cho **Design QA Score**.
+After UI implementation: use `skills/ui-review-skill/SKILL.md` for the **Design QA Score**.
 
 ---
 
 ## Developer Preset Pack R1
 
-Chọn **một** preset làm north star. Chi tiết component: `skills/component-taste/SKILL.md`.
+Choose **one** preset as the north star. Component details: `skills/component-taste/SKILL.md`.
 
 ### 1. Developer Tool Console
 
@@ -177,15 +177,15 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 |---|---|
 | **Best for** | CLI companion, IDE panel, log viewer, config UI |
 | **Avoid** | marketing hero, gradient showcase, decorative glass |
-| **Color** | neutral dark/light; accent 1 màu cho action |
-| **Typography** | mono cho code; sans geometric cho UI |
+| **Color** | neutral dark/light; one accent color for actions |
+| **Typography** | monospace for code; geometric sans for UI |
 | **Layout** | sidebar + main; dense toolbar |
 | **Components** | bordered panels, compact tables, monospace blocks |
-| **CTA** | solid primary; không glow |
+| **CTA** | solid primary; no glow |
 | **Motion** | 1-3 |
 | **Density** | 6-8 |
-| **PASS** | scan nhanh, keyboard-friendly |
-| **FAIL** | landing-style hero trong console |
+| **PASS** | fast to scan and keyboard-friendly |
+| **FAIL** | landing-style hero inside the console |
 
 ### 2. SaaS Product UI
 
@@ -193,15 +193,15 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 |---|---|
 | **Best for** | product app, onboarding, settings |
 | **Avoid** | 3-card feature row, purple gradient hero |
-| **Color** | brand tint nhẹ + neutral surface |
-| **Typography** | sans readable; heading có weight contrast |
-| **Layout** | app shell; sidebar hoặc top nav có lý do |
-| **Components** | cards có hierarchy; forms rõ label |
-| **CTA** | một primary per view |
+| **Color** | light brand tint + neutral surfaces |
+| **Typography** | readable sans; headings with clear weight contrast |
+| **Layout** | app shell; sidebar or top nav with a clear reason |
+| **Components** | cards with hierarchy; forms with clear labels |
+| **CTA** | one primary action per view |
 | **Motion** | 3-5 |
 | **Density** | 4-5 |
-| **PASS** | primary action rõ trong 3s |
-| **FAIL** | template SaaS không đổi từ brief |
+| **PASS** | primary action is clear within three seconds |
+| **FAIL** | generic SaaS template unchanged from the brief |
 
 ### 3. Admin Dashboard
 
@@ -213,11 +213,11 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 | **Typography** | compact sans; tabular nums |
 | **Layout** | grid widgets; filter bar sticky |
 | **Components** | tables, filters, KPI tiles |
-| **CTA** | secondary cho bulk; primary cho save |
+| **CTA** | secondary for bulk actions; primary for save |
 | **Motion** | 1-3 |
 | **Density** | 6-8 |
-| **PASS** | empty/loading/error mọi widget |
-| **FAIL** | mất số liệu khi “làm đẹp” |
+| **PASS** | every widget handles empty/loading/error states |
+| **FAIL** | metrics disappear while “beautifying” the UI |
 
 ### 4. AI Agent Workspace
 
@@ -225,31 +225,31 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 |---|---|
 | **Best for** | chat + tools + run history |
 | **Avoid** | sci-fi gradient, avatar carousel |
-| **Color** | calm neutral; accent cho send/run |
+| **Color** | calm neutral; accent for send/run actions |
 | **Typography** | readable 15-16px body; code blocks mono |
 | **Layout** | split: thread + context panel |
 | **Components** | message list, tool cards, status chips |
-| **CTA** | send/stop rõ; không pulse vô hạn |
+| **CTA** | send/stop actions are clear; no infinite pulse |
 | **Motion** | 3-5 |
 | **Density** | 5-6 |
 | **PASS** | hierarchy message vs system vs tool |
-| **FAIL** | chat bubble giống mọi AI demo |
+| **FAIL** | chat bubbles look like every other AI demo |
 
 ### 5. Docs / Developer Portal
 
 | | |
 |---|---|
 | **Best for** | API docs, guides, changelog |
-| **Avoid** | marketing fluff trên trang reference |
+| **Avoid** | marketing fluff on reference pages |
 | **Color** | light/dark readable; link contrast cao |
 | **Typography** | prose + mono code; heading anchor |
 | **Layout** | left nav + content + optional TOC |
 | **Components** | code blocks, callouts, version badge |
-| **CTA** | copy code, try API — không glow |
+| **CTA** | copy code, try API — no glow |
 | **Motion** | 1-2 |
 | **Density** | 5-6 |
-| **PASS** | scan heading, search hoạt động |
-| **FAIL** | thiếu code sample contrast |
+| **PASS** | headings are scannable and search works |
+| **FAIL** | code samples lack sufficient contrast |
 
 ### 6. Marketplace Listing Page
 
@@ -259,12 +259,12 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 | **Avoid** | fake metrics, stock hero |
 | **Color** | trust + screenshot frame neutral |
 | **Typography** | clear H1; scannable bullets |
-| **Layout** | hero proof (screenshot thật) + features + install |
+| **Layout** | proof-focused hero (real screenshot) + features + install |
 | **Components** | media gallery, compatibility badges |
-| **CTA** | install/get — một primary |
+| **CTA** | install/get — one primary action |
 | **Motion** | 2-4 |
 | **Density** | 4-5 |
-| **PASS** | screenshot thật, copy cụ thể |
+| **PASS** | real screenshots and specific copy |
 | **FAIL** | generic “boost productivity” |
 
 ### 7. Mobile Utility App
@@ -272,10 +272,10 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 | | |
 |---|---|
 | **Best for** | utility, settings-light, field tool |
-| **Avoid** | desktop layout thu nhỏ |
+| **Avoid** | shrinking a desktop layout |
 | **Color** | high contrast outdoor; dark mode |
 | **Typography** | 16px+ body; short labels |
-| **Layout** | bottom nav / FAB có lý do |
+| **Layout** | bottom navigation or FAB with a clear reason |
 | **Components** | large touch targets, sheets |
 | **CTA** | thumb-zone primary |
 | **Motion** | 2-4 |
@@ -287,67 +287,67 @@ Chọn **một** preset làm north star. Chi tiết component: `skills/component
 
 | | |
 |---|---|
-| **Best for** | tokens, primitives, doc site nội bộ |
-| **Avoid** | marketing page làm DS |
+| **Best for** | tokens, primitives, and internal documentation sites |
+| **Avoid** | turning the design system into a marketing page |
 | **Color** | token scale documented |
-| **Typography** | scale rõ; không font ngẫu nhiên |
+| **Typography** | clear type scale; no arbitrary fonts |
 | **Layout** | component gallery + usage |
-| **Components** | mọi state documented |
+| **Components** | every state documented |
 | **CTA** | copy token / view code |
 | **Motion** | 2-3 |
 | **Density** | 5-6 |
-| **PASS** | button/card có matrix state |
-| **FAIL** | chỉ screenshot không spec |
+| **PASS** | buttons/cards include state matrices |
+| **FAIL** | screenshots exist without specifications |
 
 ### 9. Redesign Existing UI
 
 | | |
 |---|---|
-| **Best for** | nâng UI giữ flow (xem `redesign-skill`) |
-| **Avoid** | đổi route/field; sơn màu |
-| **Color** | map từ brand hiện có |
-| **Typography** | cải thiện hierarchy, không đổi font vô lý |
-| **Layout** | inventory trước; mode refresh/refactor/rebrand/rebuild |
+| **Best for** | improving UI while preserving flow (see `redesign-skill`) |
+| **Avoid** | changing routes/fields or applying a cosmetic-only paint-over |
+| **Color** | map colors from the existing brand |
+| **Typography** | improve hierarchy without unjustified font changes |
+| **Layout** | inventory first; choose refresh/refactor/rebrand/rebuild |
 | **Components** | keep/remove/improve list |
-| **CTA** | giữ vị trí quen thuộc khi có thể |
+| **CTA** | preserve familiar placement when possible |
 | **Motion** | 2-4 |
 | **Density** | theo brief |
-| **PASS** | before/after có lý do |
-| **FAIL** | mất chức năng |
+| **PASS** | before/after changes have clear justification |
+| **FAIL** | functionality is lost |
 
 ### 10. Image-to-Code UI
 
 | | |
 |---|---|
-| **Best for** | implement từ mockup/screenshot |
-| **Avoid** | đoán spacing; bỏ a11y |
-| **Color** | lấy từ ảnh + token project |
-| **Typography** | đo tỷ lệ, không default Inter |
-| **Layout** | grid từ ảnh; responsive suy luận có ghi chú |
-| **Components** | map 1:1 có uncertainty list |
-| **CTA** | khớp ảnh |
-| **Motion** | theo ảnh hoặc tối thiểu |
-| **Density** | theo ảnh |
-| **PASS** | side-by-side khớp chính |
-| **FAIL** | generic template thay ảnh |
+| **Best for** | implementation from mockups/screenshots |
+| **Avoid** | guessing spacing or dropping accessibility |
+| **Color** | derive colors from the image and project tokens |
+| **Typography** | measure proportions; do not default to Inter |
+| **Layout** | derive the grid from the image; document responsive assumptions |
+| **Components** | map one-to-one with an uncertainty list |
+| **CTA** | match the reference image |
+| **Motion** | match the reference or keep it minimal |
+| **Density** | match the reference |
+| **PASS** | side-by-side result matches the primary structure |
+| **FAIL** | a generic template replaces the reference |
 
 ---
 
-## Quy trình bắt buộc
+## Required workflow
 
 1. Design Read → Taste Direction → UI Plan.
-2. Pre-Flight Check Lite → chỉ `PASS_TO_CODE` mới code.
-3. Anti-Slop + component rules khi implement.
-4. Self Review; nếu cần: UI Review Skill + Design QA Score.
+2. Pre-Flight Check Lite → code only after `PASS_TO_CODE`.
+3. Anti-Slop and component rules during implementation.
+4. Self Review; use the UI Review Skill and Design QA Score if needed.
 
-## Output tổng hợp (trước code)
+## Combined output (before coding)
 
 ```text
 DESIGN_READ: ...
 TASTE_DIRECTION: ...
 DIALS: variance= / motion= / density=
 UI_PLAN: ...
-PRE_FLIGHT_LITE: (10 mục + verdict)
+PRE_FLIGHT_LITE: (10 items + verdict)
 ANTI_SLOP_RISKS: ...
 VERDICT: PASS_TO_CODE | NEEDS_MORE_BRIEF
 ```
