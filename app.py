@@ -1,5 +1,6 @@
 """SecureShop application factory. Owner: Member 1 (project skeleton)."""
 import os
+import sys
 
 from flask import Flask, render_template
 
@@ -8,16 +9,29 @@ from administration import admin
 from cart import cart
 from catalog import catalog
 from commerce import marketing, orders
-from config import Config
-from identity import account, auth, google_login, mfa, passkeys
+from config import Config, validate_production
+from identity import account, auth, csrf, google_login, mfa, passkeys, reset
 from services import mailer
 
 
 def create_app(config_overrides=None):
     app = Flask(__name__, instance_relative_config=False)
     app.config.from_object(Config)
-    if config_overrides:
-        app.config.update(config_overrides)
+    overrides = config_overrides or {}
+    app.config.update(overrides)
+    if app.config.get("TESTING"):
+        # Test suites drive the app with a bare test client and must not call external services.
+        # A suite that wants these protections on sets them explicitly (tests/test_m1_hardening.py).
+        if "CSRF_ENABLED" not in overrides:
+            app.config["CSRF_ENABLED"] = False
+        if "PASSWORD_BREACH_CHECK" not in overrides:
+            app.config["PASSWORD_BREACH_CHECK"] = False
+
+    if app.config["APP_ENV"] == "production":
+        problems = validate_production(app.config)
+        if problems:
+            raise RuntimeError("Refusing to start with an unsafe production configuration:\n  - "
+                               + "\n  - ".join(problems))
 
     # Auth cookie gets the __Host- prefix when served over HTTPS: browsers then refuse to
     # accept it from subdomains or without the Secure flag.
@@ -30,7 +44,8 @@ def create_app(config_overrides=None):
 
     db.init_app(app)
     mailer.init_app(app)
-    for module in (auth, mfa, passkeys, google_login, catalog, cart, marketing, orders, account, admin):
+    csrf.init_app(app)
+    for module in (auth, mfa, passkeys, google_login, reset, catalog, cart, marketing, orders, account, admin):
         app.register_blueprint(module.bp)
 
     @app.template_filter("money")
@@ -89,9 +104,14 @@ def create_app(config_overrides=None):
 
 
 if __name__ == "__main__":
+    # `python app.py --https` serves https://localhost:5000 with a throw-away self-signed
+    # certificate, to exercise the HTTPS profile locally (Secure/__Host- cookies, HSTS). Set
+    # SESSION_COOKIE_SECURE=1 and WEBAUTHN_ORIGIN=https://localhost:5000 for it in .env.
+    # Real deployments terminate TLS at a reverse proxy instead; see docs/M1_security_notes.md.
+    https = "--https" in sys.argv
     app = create_app()
     if not os.path.exists(app.config["DATABASE"]):
         with app.app_context():
             db.init_db()
     # debug=False: the Werkzeug debugger allows code execution and must never be exposed.
-    app.run(host="localhost", port=5000, debug=False)
+    app.run(host="localhost", port=5000, debug=False, ssl_context="adhoc" if https else None)

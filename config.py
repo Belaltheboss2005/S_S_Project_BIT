@@ -80,3 +80,59 @@ class Config:
 
     MAX_CONTENT_LENGTH = 1 * 1024 * 1024  # 1 MB request cap
     STARTING_CREDIT_CENTS = 10000  # new accounts get $100.00 store credit
+
+    # --- CSRF (see identity/csrf.py) ---
+    # Every state-changing request must carry the per-session token. Test suites that drive the
+    # app with a bare test client turn this off unless they set it explicitly (see create_app).
+    CSRF_ENABLED = True
+
+    # --- Password login throttling (see identity/throttle.py) ---
+    LOGIN_MAX_FAILS = 5                  # wrong passwords for one email address ...
+    LOGIN_FAIL_WINDOW = 15 * 60          # ... within this window lock that address temporarily
+    LOGIN_IP_MAX_FAILS = 20              # wrong passwords from one IP (any account) in the window
+    REGISTER_IP_MAX = 10                 # registrations from one IP in the window
+
+    # --- Password policy (see identity/passwords.py) ---
+    PASSWORD_MIN_LENGTH = 12             # OWASP ASVS 2.1.1
+    PASSWORD_MAX_LENGTH = 128            # ASVS 2.1.2 allows >= 64; cap stops hash-DoS
+    # Have I Been Pwned k-anonymity check: only the first 5 hex chars of the SHA-1 leave the server.
+    PASSWORD_BREACH_CHECK = os.environ.get("PASSWORD_BREACH_CHECK", "1") == "1"
+
+    # --- Recovery codes (see identity/recovery.py) ---
+    RECOVERY_CODE_COUNT = 10
+
+    # --- "Impossible travel" heuristic (see identity/sessions.py) ---
+    # A session that jumps to a far-away network (different /16 IPv4 or /32 IPv6) faster than this
+    # is flagged. "alert" = log + email the user; "revoke" = also end the session.
+    TRAVEL_WINDOW = 10 * 60
+    TRAVEL_ACTION = os.environ.get("TRAVEL_ACTION", "alert")
+
+    # --- Deployment profile ---
+    # APP_ENV=production makes the app refuse to start with an unsafe configuration
+    # (see validate_production below).
+    APP_ENV = os.environ.get("APP_ENV", "development")
+    SECRET_KEY_FROM_ENV = bool(os.environ.get("SECRET_KEY"))
+
+
+def validate_production(cfg):
+    """Return a list of problems that make `cfg` unsafe to run in production (empty = OK)."""
+    problems = []
+    if not cfg.get("SECRET_KEY_FROM_ENV") or len(cfg.get("SECRET_KEY", "")) < 32:
+        problems.append("SECRET_KEY must be set in the environment (at least 32 characters).")
+    if not cfg.get("SESSION_COOKIE_SECURE"):
+        problems.append("SESSION_COOKIE_SECURE=1 is required (HTTPS only cookies, __Host- prefix, HSTS).")
+    if not str(cfg.get("WEBAUTHN_ORIGIN", "")).startswith("https://"):
+        problems.append("WEBAUTHN_ORIGIN must be an https:// origin.")
+    if cfg.get("WEBAUTHN_RP_ID") in ("localhost", "", None):
+        problems.append("WEBAUTHN_RP_ID must be the real domain, not localhost.")
+    if not cfg.get("SMTP_HOST"):
+        problems.append("SMTP_HOST must be set: production cannot print login codes to the console.")
+    elif cfg.get("SMTP_SECURITY") == "none":
+        problems.append("SMTP_SECURITY=none is only for local test servers.")
+    if cfg.get("GOOGLE_CLIENT_ID") and not str(cfg.get("GOOGLE_REDIRECT_URI", "")).startswith("https://"):
+        problems.append("GOOGLE_REDIRECT_URI must be https:// in production.")
+    if not cfg.get("CSRF_ENABLED", True):
+        problems.append("CSRF_ENABLED must not be turned off in production.")
+    if cfg.get("DEBUG"):
+        problems.append("DEBUG must be off.")
+    return problems
