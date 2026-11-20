@@ -1,0 +1,12 @@
+# Integer overflow - NAIVE (for comparison)
+# Naive formats the ID into SQL text, so it answers 'No such product' (not an overflow).
+
+---- REQUEST ----
+GET http://127.0.0.1:5001/product/99999999999999999999
+
+---- RESPONSE ----
+HTTP 200 OK
+Content-Type: text/html; charset=utf-8
+
+---- BODY (text) ----
+Missing Shop | Cart | Orders | Admin | Debug | signed in as guest INTENTIONALLY VULNERABLE DEMO - local use only. Missing No such product

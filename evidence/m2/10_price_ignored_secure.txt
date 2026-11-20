@@ -1,0 +1,24 @@
+# Price tampering - SECURE (price comes from the DB)
+# quantity=1&price=1 posted: the cart shows the real DB price ($19.99), not $0.01.
+
+---- REQUEST ----
+POST http://localhost:5003/cart/add/1
+Content-Type: application/x-www-form-urlencoded
+
+csrf_token=mMxavMujkTzfOv1nuuoF6GIUGdmUAU6E2bLuuUWplqY&quantity=1&price=1
+
+---- RESPONSE ----
+HTTP 302 FOUND
+Location: /cart/
+
+---- REQUEST ----
+GET http://localhost:5003/cart/
+
+---- RESPONSE ----
+HTTP 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+X-Frame-Options: DENY
+
+---- BODY (text) ----
+Cart · SecureShop SecureShop ☰ Shop Newsletter Cart (1) Log in Register Added Wireless Mouse to your cart. Your cart Product Price Qty Total Wireless Mouse $19.99 Update $19.99 Remove Subtotal: $19.99 Apply Total: $19.99 Proceed to checkout SecureShop · CET431 course project

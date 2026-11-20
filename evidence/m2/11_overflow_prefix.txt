@@ -1,0 +1,14 @@
+# Integer overflow - SECURE app BEFORE the fix (main @ f3b8477)
+# A 20-digit ID overflowed SQLite INTEGER: OverflowError, HTTP 500.
+
+---- REQUEST ----
+GET http://localhost:5002/product/99999999999999999999
+
+---- RESPONSE ----
+HTTP 500 INTERNAL SERVER ERROR
+Content-Type: text/html; charset=utf-8
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+X-Frame-Options: DENY
+
+---- BODY (text) ----
+Error 500 · SecureShop SecureShop ☰ Shop Newsletter Cart (0) Log in Register 500 Something went wrong on our side. Please try again. Return to the shop SecureShop · CET431 course project

@@ -20,8 +20,9 @@ check = t.check
 
 
 def python_sources():
-    """Secure application sources only; never scan tests/ or the vulnerable naive/ demo."""
-    skip = {"tests", "naive", "__pycache__", "venv", ".venv"}
+    """Secure application sources only; never scan tests/, the vulnerable naive/ demo, or the
+    evidence/ capture tooling (it launches a browser and is never imported by the app)."""
+    skip = {"tests", "naive", "evidence", "__pycache__", "venv", ".venv"}
     for path in glob.glob(os.path.join(ROOT, "**", "*.py"), recursive=True):
         rel = os.path.relpath(path, ROOT).replace("\\", "/")
         if not skip.intersection(rel.split("/")):
