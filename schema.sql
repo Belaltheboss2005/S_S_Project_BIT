@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS recovery_codes;
 DROP TABLE IF EXISTS passkeys;
 DROP TABLE IF EXISTS email_codes;
 DROP TABLE IF EXISTS security_events;
@@ -83,7 +84,9 @@ CREATE TABLE sessions (
     rotated_at      INTEGER NOT NULL,
     expires_at      INTEGER NOT NULL,
     revoked         INTEGER NOT NULL DEFAULT 0,
-    revoked_reason  TEXT
+    revoked_reason  TEXT,
+    ip              TEXT NOT NULL DEFAULT '',   -- last client IP seen (impossible-travel check)
+    travel_alerted  INTEGER NOT NULL DEFAULT 0  -- user already emailed about this session
 );
 CREATE INDEX idx_sessions_prev ON sessions(prev_token_hash);
 CREATE INDEX idx_sessions_user ON sessions(user_id);
@@ -97,12 +100,13 @@ CREATE TABLE security_events (
     ip      TEXT NOT NULL DEFAULT '',
     detail  TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX idx_events_event_ts ON security_events(event, ts);
 
 -- One-time codes emailed as a second factor. Only an HMAC of the code is stored.
 CREATE TABLE email_codes (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    purpose    TEXT NOT NULL CHECK (purpose IN ('login', 'setup')),
+    purpose    TEXT NOT NULL CHECK (purpose IN ('login', 'setup', 'reset')),
     code_hash  TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
@@ -122,3 +126,13 @@ CREATE TABLE passkeys (
     last_used     INTEGER
 );
 CREATE INDEX idx_passkeys_user ON passkeys(user_id);
+
+-- Backup second factor. Shown to the user once; only a salted scrypt hash is stored.
+CREATE TABLE recovery_codes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash  TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    used_at    INTEGER
+);
+CREATE INDEX idx_recovery_user ON recovery_codes(user_id);
