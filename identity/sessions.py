@@ -12,6 +12,12 @@ A stolen cookie replayed from another browser or network fails the fingerprint c
 session is revoked on the spot (fail closed), so the thief cannot retry from a matching client
 later and the real user simply logs in again. Tokens also rotate periodically, so a copied
 token goes stale on its own.
+
+"Impossible travel" (logging and alerting, see check_travel): every change of client IP within a
+session is written to the audit log. A jump to a *distant* network (different /16 for IPv4, /32
+for IPv6) sooner than TRAVEL_WINDOW after the previous request is flagged, the user is emailed
+once per session, and with TRAVEL_ACTION=revoke the session is also ended. Without a GeoIP
+database the network distance is a heuristic, not geography; see docs/M1_security_notes.md.
 """
 import hashlib
 import ipaddress
@@ -57,6 +63,55 @@ def log_event(event, user_id=None, detail=""):
     current_app.logger.info("security event=%s user=%s ip=%s %s", event, user_id, ip, detail[:100])
 
 
+def _far_apart(old_ip, new_ip):
+    """True when two addresses are on clearly different networks (not just a DHCP renumbering)."""
+    try:
+        a, b = ipaddress.ip_address(old_ip), ipaddress.ip_address(new_ip)
+    except ValueError:
+        return False
+    if a.version != b.version:
+        return False  # dual-stack clients switch between IPv4 and IPv6 all the time
+    prefix = 16 if a.version == 4 else 32
+    return ipaddress.ip_network(f"{a}/{prefix}", strict=False) != ipaddress.ip_network(f"{b}/{prefix}", strict=False)
+
+
+def _alert_user(user_id, old_ip, new_ip):
+    from services import mailer  # local import: mailer is optional plumbing for this module
+    user = get_db().execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None:
+        return
+    try:
+        mailer.send_mail(
+            user["email"], "SecureShop: unusual sign-in activity",
+            "Your SecureShop session was just used from a very different network "
+            f"(previously {old_ip}, now {new_ip}) within a few minutes.\n\n"
+            "If you switched networks or turned on a VPN, you can ignore this. If not, open your "
+            "Account page, choose 'Sign out all other devices' and change your password.\n")
+    except mailer.MailError as exc:
+        current_app.logger.error("travel alert email failed: %s", exc)
+
+
+def check_travel(row, now):
+    """Log IP changes on this session and flag impossible travel. Returns True to end the session."""
+    ip = request.remote_addr or ""
+    old = row["ip"]
+    if not old or ip == old:
+        return False
+    db = get_db()
+    db.execute("UPDATE sessions SET ip = ? WHERE id = ?", (ip, row["id"]))
+    log_event("session_ip_changed", row["user_id"], f"session {row['id']}: {old} -> {ip}")
+    cfg = current_app.config
+    if not (_far_apart(old, ip) and now - row["last_seen"] <= cfg["TRAVEL_WINDOW"]):
+        return False
+    log_event("impossible_travel_suspected", row["user_id"],
+              f"session {row['id']}: {old} -> {ip} after {now - row['last_seen']}s")
+    if not row["travel_alerted"]:
+        db.execute("UPDATE sessions SET travel_alerted = 1 WHERE id = ?", (row["id"],))
+        db.commit()
+        _alert_user(row["user_id"], old, ip)
+    return cfg["TRAVEL_ACTION"] == "revoke"
+
+
 def create(user_id):
     """Create a session for this client and return the raw token (shown to the browser once)."""
     cfg = current_app.config
@@ -69,8 +124,9 @@ def create(user_id):
                (now - 86400, now - 86400))
     db.execute(
         "INSERT INTO sessions (token_hash, user_id, ua_hash, net, created_at, last_seen,"
-        " rotated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (_h(token), user_id, ua_hash, net, now, now, now, now + cfg["AUTH_ABSOLUTE_TIMEOUT"]),
+        " rotated_at, expires_at, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (_h(token), user_id, ua_hash, net, now, now, now, now + cfg["AUTH_ABSOLUTE_TIMEOUT"],
+         request.remote_addr or ""),
     )
     db.commit()
     return token
@@ -134,6 +190,9 @@ def load():
         ua_hash, net = fingerprint()
         if ua_hash != row["ua_hash"] or net != row["net"]:
             reason = "fingerprint_mismatch"
+
+    if reason is None and check_travel(row, now):
+        reason = "impossible_travel"
 
     if reason:
         revoke(row["id"], reason)
