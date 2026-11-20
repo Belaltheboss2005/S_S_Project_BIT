@@ -9,6 +9,7 @@
 {% if product['stock'] > 0 %}
   <p class="muted">{{ product['stock'] }} in stock</p>
   <form method="post" action="{{ url_for('cart.add', product_id=product['id']) }}" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Qty <input type="number" name="quantity" value="1" min="1" max="99" required></label>
     <button type="submit">Add to cart</button>
   </form>

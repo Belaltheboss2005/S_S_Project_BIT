@@ -3,6 +3,7 @@
 {% block content %}
 <h1>{{ 'Edit' if product else 'New' }} product</h1>
 <form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Name <input type="text" name="name" required maxlength="120" value="{{ product['name'] if product else request.form.get('name', '') }}"></label>
   <label>Description <textarea name="description" maxlength="2000">{{ product['description'] if product else request.form.get('description', '') }}</textarea></label>
   <label>Category <input type="text" name="category" maxlength="50" value="{{ product['category'] if product else request.form.get('category', '') }}"></label>

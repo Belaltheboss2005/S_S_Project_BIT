@@ -13,6 +13,7 @@
     <td>{{ l.product['price_cents']|money }}</td>
     <td>
       <form method="post" action="{{ url_for('cart.update', product_id=l.product['id']) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="number" name="quantity" value="{{ l.qty }}" min="1" max="99" required>
         <button type="submit">Update</button>
       </form>
@@ -20,6 +21,7 @@
     <td>{{ l.line_total|money }}</td>
     <td>
       <form method="post" action="{{ url_for('cart.remove', product_id=l.product['id']) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="danger">Remove</button>
       </form>
     </td>
@@ -33,9 +35,10 @@
   <p>Subtotal: <strong>{{ subtotal|money }}</strong></p>
   {% if coupon %}
     <p>Coupon {{ coupon['code'] }} (−{{ coupon['percent'] }}%): <strong>−{{ discount|money }}</strong>
-      <form method="post" action="{{ url_for('cart.remove_coupon') }}" class="inline"><button class="link-button">remove</button></form></p>
+      <form method="post" action="{{ url_for('cart.remove_coupon') }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link-button">remove</button></form></p>
   {% else %}
     <form method="post" action="{{ url_for('cart.apply_coupon') }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="text" name="code" placeholder="Coupon code" maxlength="40">
       <button type="submit">Apply</button>
     </form>

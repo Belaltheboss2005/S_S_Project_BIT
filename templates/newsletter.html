@@ -7,6 +7,7 @@
   <div class="flash success">Your coupon code: <strong>{{ coupon_code }}</strong> — apply it in your cart.</div>
 {% else %}
 <form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Email <input type="email" name="email" required maxlength="254"></label>
   <button type="submit">Subscribe</button>
 </form>
