@@ -6,7 +6,7 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 281 checks, all passing |
+| Tests | 377 checks across 8 suites, all passing |
 | Current state | Features + core defences working; Git history, Coverage Matrix, naive demos and reports still to finish |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
@@ -36,7 +36,7 @@
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
-| Automated tests | ✅ Done | 281 passing across 7 suites |
+| Automated tests | ✅ Done | 377 passing across 8 suites |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | ❌ Not done | The folder is not a Git repo yet; need meaningful commits from every member |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
@@ -82,6 +82,9 @@ Copy `.env.example` to **`.env` in the project root**. `config.py` loads it auto
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN` | `localhost`, `http://localhost:5000` | Passkey identity; change for a real domain |
 | `SMTP_*`, `MAIL_FROM_NAME` | unset / `587` / `starttls` | Gmail delivery. Without `SMTP_HOST`, codes print to the terminal as `[DEV MAIL]` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | unset | Enables “Continue with Google”; button is always shown |
+| `APP_ENV` | `development` | `production` refuses to start with an unsafe config (see `docs/M1_security_notes.md` §6) |
+| `PASSWORD_BREACH_CHECK` | `1` | `0` skips the Have I Been Pwned check (it fails open when offline anyway) |
+| `TRAVEL_ACTION` | `alert` | `revoke` also ends a session that jumps to a distant network |
 
 <details>
 <summary><strong>Gmail setup (App Password)</strong></summary>
@@ -166,7 +169,8 @@ secureshop/
 ├── requirements*.txt      runtime and test dependencies
 ├── .env.example           copy to root .env (git-ignored)
 ├── README.md / TIMELINE.md
-├── identity/              auth, account, sessions, mfa, passkeys, google_login
+├── identity/              auth, account, sessions, mfa, passkeys, google_login,
+│                          csrf, throttle, passwords, recovery, reset
 ├── catalog/               product list, search, filter, detail
 ├── cart/                  session cart + coupon
 ├── commerce/              orders + newsletter marketing
@@ -184,7 +188,12 @@ Browser ──► app.py (factory, CSP, headers, error pages)
                ├─ identity/passkeys.py    WebAuthn JSON API + static/js/passkey.js
                ├─ identity/google_login.py Google OIDC (state, nonce, PKCE, safe linking)
                ├─ identity/sessions.py    hashed token, rotation, timeouts, revocation, audit
-               ├─ identity/account.py     profile, password change, active sessions
+               ├─ identity/account.py     profile, password change, active sessions, recovery codes
+               ├─ identity/csrf.py        CSRF token on every POST + Origin check
+               ├─ identity/throttle.py    password-login and registration rate limits
+               ├─ identity/passwords.py   password policy + Have I Been Pwned check
+               ├─ identity/recovery.py    one-time recovery codes (backup factor)
+               ├─ identity/reset.py       forgot password: email code + recovery code
                ├─ services/mailer.py      SMTP STARTTLS/SSL, dev-console fallback
                ├─ catalog/catalog.py      browse / search / filter
                ├─ cart/cart.py            cart + coupon (prices from DB)
@@ -244,6 +253,13 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 17 | Mail credential theft / downgrade | TLS before AUTH, certificate + hostname verified, no password over plaintext to remote host | `services/mailer.py` | `test_mailer.py` against real TLS SMTP |
 | 18 | Email address squatting | Unproven address can be re-registered; squatter's credentials/codes wiped | `identity/auth.py` | `test_mfa.py` §13 |
 | 19 | Mail outage | Friendly failure, no unusable code left, immediate retry, failure audited | `identity/mfa.py`, `services/mailer.py` | `test_mfa.py`, `test_mailer.py` |
+| 20 | CSRF | Per-session token on every POST form and the passkey API, Origin check, rotation at login/logout | `identity/csrf.py`, templates, `static/js/passkey.js` | `test_m1_hardening.py` §1 |
+| 21 | Password brute force / stuffing / spraying | 5 fails per email and 20 per IP in 15 min, checked before the password; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2 |
+| 22 | Weak / breached passwords | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity | `identity/passwords.py` | `test_m1_hardening.py` §3 |
+| 23 | Account enumeration | Decoy flow for taken emails, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §6 |
+| 24 | Lost second factor / help-desk social engineering | Single-use recovery codes (scrypt-hashed, shown once); reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
+| 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
+| 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
 
 ---
 
@@ -270,15 +286,18 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 
 ### 7.2 M1 — identity, sessions, crypto and HTTPS
 
-- [ ] CSRF tokens on every state-changing form (today: SameSite=Strict auth cookie + passkey API guard).
-- [ ] Rate limiting and account lockout on the **password** login (email-code lockout already exists).
-- [ ] Password policy beyond 8 characters + breach-password check.
-- [ ] Remove account enumeration on register — currently a confirmed email is reported as “already registered”.
-- [ ] Recovery codes for a lost passkey; verified-identity step before any password/MFA reset.
-- [ ] HTTPS deployment profile: fixed `SECRET_KEY`, `SESSION_COOKIE_SECURE=1`, HSTS test, real SMTP, production WebAuthn RP/origin.
-- [ ] Impossible travel: log IP changes per session and alert on distant-network jumps (network binding is off by default).
-- [ ] Document randomness sources and key handling; review every crypto call.
-- [ ] **Not needed:** confirmation-link expiry — there is no link; document the existing 10-minute email-code expiry instead.
+Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_security_notes.md`**.
+
+- [x] CSRF tokens on every state-changing form and the passkey API, plus an Origin check (`identity/csrf.py`).
+- [x] Rate limiting and temporary lockout on the **password** login, per email and per IP; registration capped per IP (`identity/throttle.py`).
+- [x] Password policy: 12–128 characters, common, personal-info and Have I Been Pwned checks (`identity/passwords.py`).
+- [x] Account enumeration removed: decoy flow on register, dummy hash on login, identical reset responses.
+- [x] Recovery codes for a lost passkey; forgot-password needs an emailed code **and** a recovery code (`identity/recovery.py`, `identity/reset.py`).
+- [x] HTTPS deployment profile: `APP_ENV=production` startup check, `python app.py --https` for local testing, HSTS and `__Host-` cookie tests.
+- [x] Impossible travel: IP changes logged per session; distant jumps flagged and the user emailed (`TRAVEL_ACTION=revoke` to end the session).
+- [x] Randomness sources and key handling documented; every crypto call reviewed (email-code HMAC now uses a derived sub-key).
+- [x] Confirmation-link expiry: N/A, there is no link; the 10-minute email-code expiry is documented instead.
+- [ ] Naive-vs-defended demo and saved evidence for each item above (README §7 rule).
 
 ### 7.3 M2 — catalogue, cart, injection and input validation
 
@@ -350,8 +369,9 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 
 ```bash
 pip install -r requirements-dev.txt      # once
-python tests/smoke_test.py               # 43  features end to end
+python tests/smoke_test.py               # 44  features end to end
 python tests/test_sessions.py            # 33  cookie theft, rotation, timeouts, revocation
+python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
 python tests/test_google.py              # 37  state/nonce/PKCE, linking, pre-hijack
@@ -359,7 +379,7 @@ python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live paylo
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 ```
 
-**281 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**377 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
