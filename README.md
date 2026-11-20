@@ -6,11 +6,28 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 380 checks across 8 suites |
+| Tests | 382 checks across 8 suites, all passing |
 | Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
-| Current state | Features + core defences working; Coverage Matrix, naive demos and reports still to finish |
+| Current state | Features + core defences + M1 hardening working; Coverage Matrix, naive demos and reports still to finish |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
+
+### Recent changes — M1 hardening (branch `feat/m1-hardening`)
+
+All M1 items from section 7.2 are implemented and tested (95 new checks). Details, trade-offs and the crypto review are in **[`docs/M1_security_notes.md`](docs/M1_security_notes.md)**.
+
+| Change | What users and testers will notice |
+|---|---|
+| **CSRF protection** | Every form carries a hidden `csrf_token`; a POST without it (or from another site) gets **400**. Tools such as Burp/curl must send the token from the page. |
+| **Login lockout** | 5 wrong passwords for one email, or 20 from one IP, block the password step for 15 minutes (**429**). |
+| **Password policy** | New and changed passwords: 12–128 characters, not common, not containing your email name/username/site name, not found in known breaches. Seeded demo passwords are unchanged. |
+| **No account enumeration** | Registering a taken email no longer says "already registered": it shows the normal next page, but no code works and the owner is emailed a notice. |
+| **Recovery codes** | Account page → *Create recovery codes* (needs your password). 10 single-use codes, shown once; usable instead of the passkey/email code. |
+| **Forgot password** | Login page → *Forgot your password?* Needs an emailed code **and** a recovery code. Without recovery codes: contact support. |
+| **Impossible travel** | IP changes inside a session are logged; a jump to a distant network within 10 minutes is flagged and the user is emailed. |
+| **Production profile** | `APP_ENV=production` refuses to start with an unsafe config; `python app.py --https` tests HTTPS locally. |
+
+> **After pulling this branch:** just restart `python app.py`. Existing databases are upgraded automatically on startup and keep their data (see *Existing database schema upgrades* in section 2).
 
 ---
 
@@ -36,10 +53,10 @@
 | Area | Status | Notes |
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
-| Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
-| Automated tests | ✅ Done | 380 passing across 8 suites |
+| Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy, enumeration are defended; see section 6 |
+| Automated tests | ✅ Done | 382 passing across 8 suites |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
-| Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits from every member still need verification |
+| Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits and PR reviews from every member still needed |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
 | Reports and Red/Blue exercise | ❌ Not done | Required for Phase 2 |
 | Team split | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4 |
@@ -65,11 +82,23 @@ To deliberately reset and reseed a disposable database:
 flask --app app init-db
 ```
 
+Try the HTTPS profile locally (self-signed certificate; see `docs/M1_security_notes.md` §6 first):
+
+```bash
+python app.py --https                # https://localhost:5000
+```
+
 ### Existing database schema upgrades
 
-The secure database schema includes the session IP/travel-alert fields and the `recovery_codes` table. Older local SQLite files may predate those definitions: during sign-in, that produced `sessions has no column named ip`, and then the account page reported `no such table: recovery_codes`.
+The secure database schema includes the session IP/travel-alert fields, the `recovery_codes` table and the `reset` email-code purpose. Older local SQLite files may predate those definitions: during sign-in, that produced `sessions has no column named ip`, the account page reported `no such table: recovery_codes`, and *Forgot password* failed with `CHECK constraint failed: purpose IN ('login', 'setup')`.
 
-The root cause was a stale database file, not a missing definition in `schema.sql`. On startup, `app.py` now calls the additive `db.migrate_auth_schema()` migration. It adds missing `sessions` columns (`revoked_reason`, `ip`, `travel_alerted`) and creates `recovery_codes` plus its index if absent. It keeps existing rows and can be run on every startup; it is not a general migration system for arbitrary future schema changes.
+The root cause was a stale database file, not a missing definition in `schema.sql`. On startup, `app.py` now calls the `db.migrate_auth_schema()` migration. It:
+
+- adds missing `sessions` columns (`revoked_reason`, `ip`, `travel_alerted`);
+- creates `recovery_codes` and the `security_events(event, ts)` index if absent;
+- rebuilds `email_codes` when its CHECK constraint predates the `reset` purpose (SQLite cannot alter a CHECK in place), copying every row.
+
+It keeps existing rows, runs in one transaction, and is safe to run on every startup. It is not a general migration system for arbitrary future schema changes.
 
 Run the vulnerable demo separately (own database, own port):
 
@@ -163,6 +192,15 @@ New registrations get $100.00 credit. Demo coupon: `WELCOME10` (10% off). The ne
 - **Seeded accounts:** asked to set up two-step verification on first login.
 - **No SMTP configured:** the code is printed in the server terminal as `[DEV MAIL]`.
 - Method can be changed later on the Account page (requires the password).
+- **Lost your passkey or email access?** On the second-step page open *Use a recovery code*. Create codes beforehand on the Account page.
+- **Forgot your password?** Link on the login page: emailed code + one recovery code, then a new password. You still need your second factor to log in afterwards.
+
+**Rules testers will hit:**
+
+- New passwords must be 12–128 characters and not common/breached (e.g. `password1234` is refused; `violet tractor sandwich` is fine).
+- 5 wrong passwords for one email lock it for 15 minutes. To unlock early in development: `flask --app app init-db`, or wait.
+- Registering an email that already has an account looks like a normal sign-up but never completes (anti-enumeration); the owner gets a notice email in the terminal.
+- Scripts that POST forms (curl, Burp, Python `requests`) must first GET the page and send its `csrf_token`.
 
 ---
 
@@ -225,15 +263,15 @@ Browser ──► app.py (factory, CSP, headers, error pages)
 
 | Brief §2 feature | Where | Status |
 |---|---|---|
-| Registration, confirmation, login, logout | `identity/auth.py`, `identity/mfa.py`, `identity/passkeys.py`, `identity/google_login.py` | Working |
+| Registration, confirmation, login, logout, password reset | `identity/auth.py`, `identity/mfa.py`, `identity/passkeys.py`, `identity/google_login.py`, `identity/reset.py` | Working |
 | Product catalogue with search/filter | `catalog/catalog.py` | Working |
 | Cart: add, remove, change quantity, session-persistent | `cart/cart.py` | Working |
 | Coupons at checkout; newsletter issues a coupon | `cart/cart.py`, `commerce/marketing.py` | Working |
 | Checkout with store credit, confirmation, order history | `commerce/orders.py` | Working |
-| Account page: profile and own orders | `identity/account.py` | Working |
+| Account page: profile, own orders, recovery codes, sessions with last IP | `identity/account.py` | Working |
 | Admin panel: users, products, coupons | `administration/admin.py` | Working |
 | Usability: navigation, errors, desktop/mobile | `templates/`, `static/style.css` | Working |
-| Bonus: email MFA, passkeys, Google login, session list | section 6 | Working |
+| Bonus: email MFA, passkeys, Google login, session list, recovery codes, impossible-travel alerts | section 6 | Working |
 
 ---
 
@@ -345,7 +383,7 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 
 | Deliverable | Owner | Status |
 |---|---|---|
-| Source in Git, meaningful commits from every member | all | ✅ repo not created yet |
+| Source in Git, meaningful commits from every member | all | 🟡 repo on GitHub; M1 branch pushed; other members' commits pending |
 | README: setup, test accounts, one-page architecture | M4 | ✅ this file |
 | Security Coverage Matrix | all, each owns their rows | ❌ start from sections 6–7 |
 | Naive-vs-defended demo for every topic | each topic owner | 🟡 `naive/` app exists; per-topic evidence pending |
@@ -362,7 +400,7 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 
 ## 9. Design decisions and trade-offs
 
-- **Network binding is off by default.** It logs people out when they move between Wi-Fi and mobile data; User-Agent binding stays on. Enable with `SESSION_BIND_IP=1` for higher assurance. The planned replacement is IP-change logging + alert (section 7.2).
+- **Network binding is off by default.** It logs people out when they move between Wi-Fi and mobile data; User-Agent binding stays on. Enable with `SESSION_BIND_IP=1` for higher assurance. Instead, every IP change is logged and a distant jump within 10 minutes is flagged and emailed (`TRAVEL_ACTION=revoke` to also sign out). This is a network-prefix heuristic, not GeoIP.
 - **A fingerprint mismatch revokes the session for everyone** (fail closed): the real user logs in again, the thief gets nothing.
 - **Google sign-in skips our second factor.** Google applies its own MFA and there is no local password to phish. A linked account can therefore be entered both ways — be ready to defend this in Q&A.
 - **Auto-linking by email** happens only to a *confirmed* local account and only when Google reports `email_verified: true`; unconfirmed squatters are handled safely.
@@ -371,6 +409,11 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 - **Email confirmation is merged into two-step setup** — one code proves the address and confirms the account.
 - **Dev-mode email prints to the console** — set `SMTP_HOST` for real delivery.
 - **Passkeys need `localhost`**, not `127.0.0.1`, and a modern browser.
+- **Lockout can be abused to delay a victim** for 15 minutes. We accept this: it is temporary, Google sign-in still works, and the per-IP limit stops one machine locking many accounts.
+- **The breach-password check fails open.** If Have I Been Pwned is unreachable, sign-up continues (logged); length, common-list and personal-info rules still apply.
+- **Password reset needs two proofs** (email code + recovery code). Email alone would let a mailbox thief take the account; users without recovery codes must go through support.
+- **Taken emails get a decoy sign-up** rather than an error, so the register form cannot be used to find accounts.
+- **Most test suites run with CSRF off** (they use a bare test client, as with Flask-WTF). `tests/test_m1_hardening.py` turns it on and attacks it, and `APP_ENV=production` refuses to run without it.
 
 ---
 
@@ -379,7 +422,7 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 ```bash
 pip install -r requirements-dev.txt      # once
 python tests/smoke_test.py               # 44  features end to end
-python tests/test_sessions.py            # 36  cookie theft, rotation, timeouts, revocation, legacy-schema migration
+python tests/test_sessions.py            # 38  cookie theft, rotation, timeouts, revocation, legacy-schema migration
 python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
@@ -388,7 +431,7 @@ python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live paylo
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 ```
 
-**380 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**382 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
@@ -415,8 +458,8 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **Application and baseline defenses:** built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo, and protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
 - **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
 - **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
-- **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying additive startup migrations for `revoked_reason`, `ip`, `travel_alerted`, and `recovery_codes`, preserving existing rows.
-- **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 380.
+- **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying startup migrations for `revoked_reason`, `ip`, `travel_alerted`, `recovery_codes` and the `reset` email-code purpose, preserving existing rows.
+- **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 382.
 
 ### Mohamed Hesham
 
