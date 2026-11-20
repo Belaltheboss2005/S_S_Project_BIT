@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin panel</h1>
+<div class="grid">
+  <div class="card"><h3>Users</h3><p class="price">{{ stats.users }}</p><a class="button" href="{{ url_for('admin.users') }}">Manage</a></div>
+  <div class="card"><h3>Products</h3><p class="price">{{ stats.products }}</p><a class="button" href="{{ url_for('admin.products') }}">Manage</a></div>
+  <div class="card"><h3>Coupons</h3><p class="muted">Create and disable</p><a class="button" href="{{ url_for('admin.coupons') }}">Manage</a></div>
+  <div class="card"><h3>Orders</h3><p class="price">{{ stats.orders }}</p></div>
+</div>
+{% endblock %}

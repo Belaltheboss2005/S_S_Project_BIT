@@ -1,0 +1,73 @@
+================================================================================
+SOFTWARE SECURITY - ATTACKS, VULNERABILITIES & DEFENSES
+Extracted from Lectures 1 - 6 and Labs 1 - 5
+================================================================================
+
+--------------------------------------------------------------------------------
+1. ATTACKS & EXPLOITATION TECHNIQUES
+--------------------------------------------------------------------------------
+- Account Takeover (ATO)
+- Adversary-in-the-Middle (AiTM) / Man-in-the-Middle (MitM) Proxy Interception
+- Brute Force Attack (Online, Offline, Password Guessing, OTP/2FA Brute Force)
+- Cookie Tampering / Session Hijacking (Client-side cookie modification)
+- Coupon Stacking / Alternating Code Replay
+- Credential Stuffing
+- Directory Enumeration / Content Discovery
+- Email Truncation Attack (Domain Spoofing via 255-character truncation)
+- Eavesdropping / Traffic Interception
+- Password Spraying
+- Phishing (Credential Harvesting, AiTM Proxy Phishing)
+- Price Tampering / Parameter Manipulation
+- Privilege Escalation
+- Replay Attack (Request Replay, Order Confirmation Replay)
+- Session Fixation / Session Hijacking
+- Social Engineering
+- Spoofing (IP Spoofing, GPS/Location Spoofing, Identity Spoofing)
+- Tampering (Request/Parameter/Signature Tampering)
+- Workflow Bypass / Step Skipping
+
+--------------------------------------------------------------------------------
+2. VULNERABILITIES & WEAKNESSES
+--------------------------------------------------------------------------------
+- Authentication Bypass via Encryption Oracle
+- Authentication Bypass via Flawed State Machine
+- Broken Logic in 2FA / MFA (Client-controlled verification cookie)
+- Business Logic Vulnerabilities (Design & Implementation Flaws)
+- Cold Start Problem (Lack of baseline data for new users in behavioral auth)
+- Directory Traversal
+- Excessive Trust in Client-Side Controls
+- Flawed Enforcement of Business Rules
+- High-Level Logic Vulnerability
+- Inconsistent Handling of Exceptional Input (Silent Truncation)
+- Inconsistent Security Controls
+- Infinite Money Logic Flaw
+- Injection Flaws (SQL Injection, Cross-Site Scripting / XSS)
+- Insufficient Workflow Validation
+- Low-Level Logic Flaw
+- Missing Server-Side Validation
+- Weak Isolation on a Dual-Use Endpoint
+- Weak/Predictable Credentials & Passwords
+
+--------------------------------------------------------------------------------
+3. DEFENSES, CONTROLS & SECURITY MECHANISMS
+--------------------------------------------------------------------------------
+- Access Control & Authorization (Role-Based Access Control / Explicit Role Assignment)
+- Anomaly Behavior Detection (Statistical Z-Score, Mean & Standard Deviation Profiling)
+- Behavioral Authentication / Continuous Authentication (Keystroke Dynamics, Typing Speed, Key Gaps)
+- Biometric Authentication (Fingerprint, Device PIN local unlock)
+- Challenge-Response Authentication
+- Client-Side vs. Server-Side Validation (Server as Single Source of Truth)
+- Contextual / Risk-Based Authentication (GeoIP Distance / Haversine Check, Time/Access Window Check)
+- Cryptographic Hashing & Salting (Salted Slow Password Hashing)
+- Digital Signatures (Asymmetric Key Pairs, Public/Private Key Verification, Ed25519)
+- Encryption (HTTPS / TLS, CA Certificates)
+- FIDO / FIDO2 / WebAuthn / CTAP (Passkeys - Phishing-Resistant Authentication)
+- Input Validation & Sanitization (Strict Length Enforcement, Rejecting Over-long Input)
+- Multi-Factor Authentication (MFA) & Two-Factor Authentication (2FA)
+- One-Time Passwords (OTP) & Time-Based One-Time Passwords (TOTP - RFC 6238, HMAC-SHA1)
+- Order & Workflow State Tracking (Server-Side State Machine, Binding Confirmation to Unique Order ID)
+- Principle of Least Privilege & Psychological Acceptability
+- Rate Limiting & Account Lockout Mechanisms
+- Server-Side Session Management (Storing authentication/verification state on the server)
+- Step-Up Authentication / Step-Up MFA
+- Zero Trust Architecture ("Never trust, always verify")

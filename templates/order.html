@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order['id'] }}{% endblock %}
+{% block content %}
+<h1>Order #{{ order['id'] }} confirmed</h1>
+<p class="muted">Placed {{ order['created_at'] }}</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr><td>{{ i['name'] }}</td><td>{{ i['price_cents']|money }}</td><td>{{ i['quantity'] }}</td>
+      <td>{{ (i['price_cents'] * i['quantity'])|money }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p>Subtotal: {{ order['subtotal_cents']|money }}</p>
+{% if order['coupon_code'] %}<p>Coupon {{ order['coupon_code'] }}: −{{ order['discount_cents']|money }}</p>{% endif %}
+<p class="total">Paid: {{ order['total_cents']|money }}</p>
+<p><a href="{{ url_for('orders.history') }}">View all orders</a></p>
+{% endblock %}

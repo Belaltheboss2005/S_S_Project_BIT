@@ -1,0 +1,4 @@
+Flask>=3.0
+webauthn>=2.0        # passkeys (py_webauthn)
+requests>=2.31       # Google token exchange
+google-auth>=2.30    # verifies Google ID token signatures

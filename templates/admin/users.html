@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Admin · Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>ID</th><th>Email</th><th>Username</th><th>Role</th><th>Credit</th><th>Status</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr>
+    <td>{{ u['id'] }}</td><td>{{ u['email'] }}</td><td>{{ u['username'] }}</td>
+    <td>{{ u['role'] }}</td><td>{{ u['credit_cents']|money }}</td>
+    <td>{{ 'active' if u['active'] else 'disabled' }}{% if not u['confirmed'] %} (unconfirmed){% endif %}</td>
+    <td>
+      {% if u['id'] != g.user['id'] %}
+      <form method="post" action="{{ url_for('admin.update_user', user_id=u['id']) }}" class="row">
+        <input type="hidden" name="action" value="toggle_active">
+        <button type="submit">{{ 'Disable' if u['active'] else 'Enable' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.update_user', user_id=u['id']) }}" class="row">
+        <input type="hidden" name="action" value="set_role">
+        <select name="role">
+          <option value="user" {% if u['role']=='user' %}selected{% endif %}>user</option>
+          <option value="admin" {% if u['role']=='admin' %}selected{% endif %}>admin</option>
+        </select>
+        <button type="submit">Set role</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.update_user', user_id=u['id']) }}" class="row">
+        <input type="hidden" name="action" value="add_credit">
+        <input type="number" name="amount" step="0.01" min="0" placeholder="$ credit" required>
+        <button type="submit">Add credit</button>
+      </form>
+      {% else %}<span class="muted">you</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<a href="{{ url_for('admin.dashboard') }}">← Admin home</a>
+{% endblock %}

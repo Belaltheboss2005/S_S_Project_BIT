@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SecureShop{% endblock %} · SecureShop</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="{{ url_for('catalog.index') }}">SecureShop</a>
+  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu">
+  <label for="nav-toggle" class="nav-burger">☰</label>
+  <nav class="nav">
+    <a href="{{ url_for('catalog.index') }}">Shop</a>
+    <a href="{{ url_for('marketing.newsletter') }}">Newsletter</a>
+    <a href="{{ url_for('cart.view') }}">Cart ({{ cart_count }})</a>
+    {% if g.user %}
+      <a href="{{ url_for('orders.history') }}">Orders</a>
+      <a href="{{ url_for('account.profile') }}">Account</a>
+      {% if g.user['role'] == 'admin' %}<a href="{{ url_for('admin.dashboard') }}">Admin</a>{% endif %}
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <button class="link-button" type="submit">Log out ({{ g.user['username'] }})</button>
+      </form>
+    {% else %}
+      <a href="{{ url_for('auth.login') }}">Log in</a>
+      <a href="{{ url_for('auth.register') }}">Register</a>
+    {% endif %}
+  </nav>
+</header>
+
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}" role="alert">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">SecureShop · CET431 course project</footer>
+</body>
+</html>

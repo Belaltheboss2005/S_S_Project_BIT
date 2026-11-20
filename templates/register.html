@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<form method="post" class="form">
+  <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+  <label>Username <input type="text" name="username" required minlength="3" maxlength="30" autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+  <p class="muted">At least 8 characters. Next we email you a code to confirm your address.</p>
+  <button type="submit">Register</button>
+</form>
+<p class="muted">or</p>
+<p><a class="button" href="{{ url_for('google.start') }}">Sign up with Google</a></p>
+<p>Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

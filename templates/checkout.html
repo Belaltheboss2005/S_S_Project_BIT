@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+<ul class="plain">
+  {% for l in lines %}
+  <li>{{ l.qty }} × {{ l.product['name'] }} — {{ l.line_total|money }}</li>
+  {% endfor %}
+</ul>
+<p>Subtotal: {{ subtotal|money }}</p>
+{% if coupon %}<p>Coupon {{ coupon['code'] }}: −{{ discount|money }}</p>{% endif %}
+<p class="total">Total: {{ total|money }}</p>
+<p>Your store credit: <strong>{{ g.user['credit_cents']|money }}</strong></p>
+{% if g.user['credit_cents'] >= total %}
+<form method="post"><button type="submit">Pay with store credit</button></form>
+{% else %}
+<p class="flash error">Not enough store credit to pay for this order.</p>
+{% endif %}
+<p><a href="{{ url_for('cart.view') }}">← Back to cart</a></p>
+{% endblock %}

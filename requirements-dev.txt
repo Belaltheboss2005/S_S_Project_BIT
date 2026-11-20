@@ -1,0 +1,2 @@
+-r requirements.txt
+aiosmtpd>=1.4   # fake SMTP server used by tests/test_mailer.py

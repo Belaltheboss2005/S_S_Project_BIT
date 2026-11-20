@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Set up two-step verification{% endblock %}
+{% block content %}
+<h1>Set up two-step verification</h1>
+<p>Last step: your account needs two-step verification. Choose how you want to verify it's you. Either way we first email you a one-time code to confirm your email address.</p>
+<div class="grid">
+  <form method="post" action="{{ url_for('mfa.setup_start') }}" class="card">
+    <input type="hidden" name="method" value="email">
+    <h3>Email code</h3>
+    <p class="muted">We email you a 6-digit code each time you log in.</p>
+    <button type="submit">Use email codes</button>
+  </form>
+  <form method="post" action="{{ url_for('mfa.setup_start') }}" class="card">
+    <input type="hidden" name="method" value="passkey">
+    <h3>Passkey</h3>
+    <p class="muted">Use your fingerprint, face, PIN or a security key. Phishing-resistant.</p>
+    <button type="submit">Use a passkey</button>
+  </form>
+</div>
+<p class="muted">Passkeys are the strongest option; email codes work everywhere.</p>
+{% endblock %}

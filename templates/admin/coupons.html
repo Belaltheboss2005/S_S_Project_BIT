@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Admin · Coupons{% endblock %}
+{% block content %}
+<h1>Coupons</h1>
+<form method="post" class="form">
+  <label>Code <input type="text" name="code" required minlength="3" maxlength="40"></label>
+  <label>Percent off (1-90) <input type="number" name="percent" min="1" max="90" required></label>
+  <label>Uses <input type="number" name="uses" min="1" value="1" required></label>
+  <button type="submit">Create coupon</button>
+</form>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Code</th><th>Percent</th><th>Uses left</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for c in coupons %}
+  <tr>
+    <td>{{ c['code'] }}</td><td>{{ c['percent'] }}%</td><td>{{ c['uses_left'] }}</td>
+    <td>{{ 'yes' if c['active'] else 'no' }}</td>
+    <td><form method="post" action="{{ url_for('admin.toggle_coupon', coupon_id=c['id']) }}">
+      <button type="submit">{{ 'Disable' if c['active'] else 'Enable' }}</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<a href="{{ url_for('admin.dashboard') }}">← Admin home</a>
+{% endblock %}

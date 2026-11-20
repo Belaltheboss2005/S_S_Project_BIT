@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Newsletter{% endblock %}
+{% block content %}
+<h1>Newsletter</h1>
+<p>Subscribe and get a single-use 10% coupon.</p>
+{% if coupon_code %}
+  <div class="flash success">Your coupon code: <strong>{{ coupon_code }}</strong> — apply it in your cart.</div>
+{% else %}
+<form method="post" class="form">
+  <label>Email <input type="email" name="email" required maxlength="254"></label>
+  <button type="submit">Subscribe</button>
+</form>
+{% endif %}
+{% endblock %}

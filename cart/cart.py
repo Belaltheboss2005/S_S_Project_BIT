@@ -1,0 +1,129 @@
+"""Session cart and coupon application. Owner: Member 2."""
+from flask import (Blueprint, flash, redirect, render_template, request,
+                   session, url_for)
+
+from db import get_db
+
+bp = Blueprint("cart", __name__, url_prefix="/cart")
+
+MAX_QTY = 99
+
+
+def parse_qty(raw):
+    try:
+        qty = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return qty if 1 <= qty <= MAX_QTY else None
+
+
+def get_cart():
+    return session.setdefault("cart", {})
+
+
+def cart_lines():
+    """Return (lines, subtotal_cents) computed from DB prices, never from the client."""
+    cart = session.get("cart", {})
+    lines, subtotal = [], 0
+    db = get_db()
+    for pid, qty in list(cart.items()):
+        p = db.execute("SELECT * FROM products WHERE id = ? AND active = 1", (pid,)).fetchone()
+        if p is None:
+            cart.pop(pid, None)
+            session.modified = True
+            continue
+        line_total = p["price_cents"] * qty
+        subtotal += line_total
+        lines.append({"product": p, "qty": qty, "line_total": line_total})
+    return lines, subtotal
+
+
+def evaluate_coupon(code, subtotal):
+    """Return (coupon_row, discount_cents) or (None, 0) if invalid."""
+    if not code:
+        return None, 0
+    c = get_db().execute(
+        "SELECT * FROM coupons WHERE code = ? AND active = 1 AND uses_left > 0", (code,)
+    ).fetchone()
+    if c is None:
+        return None, 0
+    return c, subtotal * c["percent"] // 100
+
+
+@bp.route("/")
+def view():
+    lines, subtotal = cart_lines()
+    coupon, discount = evaluate_coupon(session.get("coupon"), subtotal)
+    if session.get("coupon") and coupon is None:
+        session.pop("coupon", None)
+    return render_template("cart.html", lines=lines, subtotal=subtotal,
+                           coupon=coupon, discount=discount, total=subtotal - discount)
+
+
+@bp.route("/add/<int:product_id>", methods=["POST"])
+def add(product_id):
+    qty = parse_qty(request.form.get("quantity", "1"))
+    product = get_db().execute(
+        "SELECT * FROM products WHERE id = ? AND active = 1", (product_id,)).fetchone()
+    if product is None:
+        flash("That product does not exist.", "error")
+        return redirect(url_for("catalog.index"))
+    if qty is None:
+        flash(f"Quantity must be a whole number between 1 and {MAX_QTY}.", "error")
+        return redirect(url_for("catalog.detail", product_id=product_id))
+
+    cart = get_cart()
+    new_qty = min(cart.get(str(product_id), 0) + qty, MAX_QTY)
+    if new_qty > product["stock"]:
+        flash(f"Only {product['stock']} in stock.", "error")
+        return redirect(url_for("catalog.detail", product_id=product_id))
+    cart[str(product_id)] = new_qty
+    session.modified = True
+    flash(f"Added {product['name']} to your cart.", "success")
+    return redirect(url_for("cart.view"))
+
+
+@bp.route("/update/<int:product_id>", methods=["POST"])
+def update(product_id):
+    qty = parse_qty(request.form.get("quantity"))
+    cart = get_cart()
+    if str(product_id) not in cart:
+        flash("That item is not in your cart.", "error")
+    elif qty is None:
+        flash(f"Quantity must be a whole number between 1 and {MAX_QTY}.", "error")
+    else:
+        product = get_db().execute("SELECT stock FROM products WHERE id = ?", (product_id,)).fetchone()
+        if product is None or qty > product["stock"]:
+            flash("Not enough stock for that quantity.", "error")
+        else:
+            cart[str(product_id)] = qty
+            session.modified = True
+            flash("Cart updated.", "success")
+    return redirect(url_for("cart.view"))
+
+
+@bp.route("/remove/<int:product_id>", methods=["POST"])
+def remove(product_id):
+    get_cart().pop(str(product_id), None)
+    session.modified = True
+    flash("Item removed.", "info")
+    return redirect(url_for("cart.view"))
+
+
+@bp.route("/coupon", methods=["POST"])
+def apply_coupon():
+    code = request.form.get("code", "").strip().upper()[:40]
+    _, subtotal = cart_lines()
+    coupon, _ = evaluate_coupon(code, subtotal)
+    if coupon is None:
+        flash("That coupon code is invalid or expired.", "error")
+    else:
+        session["coupon"] = code
+        flash(f"Coupon {code} applied ({coupon['percent']}% off).", "success")
+    return redirect(url_for("cart.view"))
+
+
+@bp.route("/coupon/remove", methods=["POST"])
+def remove_coupon():
+    session.pop("coupon", None)
+    return redirect(url_for("cart.view"))

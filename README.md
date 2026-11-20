@@ -1,1 +1,378 @@
-# S_S_Project_BIT
+# SecureShop
+
+**CET431 Software Security — Fall 2026.** A small Flask + SQLite e-commerce site where both the features and the defences are graded.
+
+| | |
+|---|---|
+| Secure app | `python app.py` → <http://localhost:5000> |
+| Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
+| Tests | 281 checks, all passing |
+| Current state | Features + core defences working; Git history, Coverage Matrix, naive demos and reports still to finish |
+
+> **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
+
+---
+
+## Contents
+
+1. [At a glance](#1-at-a-glance)
+2. [Quick start](#2-quick-start)
+3. [Test accounts and login flow](#3-test-accounts-and-login-flow)
+4. [Project layout and architecture](#4-project-layout-and-architecture)
+5. [Features — done](#5-features--done)
+6. [Security coverage — done](#6-security-coverage--done)
+7. [Work left — team checklist](#7-work-left--team-checklist)
+8. [Course deliverables and deadlines](#8-course-deliverables-and-deadlines)
+9. [Design decisions and trade-offs](#9-design-decisions-and-trade-offs)
+10. [Tests](#10-tests)
+11. [Team workflow](#11-team-workflow)
+12. [Credits](#12-credits)
+
+---
+
+## 1. At a glance
+
+| Area | Status | Notes |
+|---|---|---|
+| Required features | ✅ Done | All 8 items from brief §2 work end to end |
+| Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
+| Automated tests | ✅ Done | 281 passing across 7 suites |
+| Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
+| Git repository | ❌ Not done | The folder is not a Git repo yet; need meaningful commits from every member |
+| Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
+| Reports and Red/Blue exercise | ❌ Not done | Required for Phase 2 |
+| Team split | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4 |
+
+---
+
+## 2. Quick start
+
+```bash
+python -m venv venv
+# Windows: venv\Scripts\activate   |   macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+python app.py                       # creates instance/secureshop.db on first run
+```
+
+Open **<http://localhost:5000>**, not `127.0.0.1` — WebAuthn/passkeys refuse an IP address as the site identity.
+
+Reset and reseed the database after a schema change:
+
+```bash
+flask --app app init-db
+```
+
+Run the vulnerable demo separately (own database, own port):
+
+```bash
+python naive/app.py                 # http://127.0.0.1:5001
+```
+
+### 2.1 Settings
+
+Copy `.env.example` to **`.env` in the project root**. `config.py` loads it automatically; real environment variables win. `.env` is git-ignored and must never be committed. Everything is optional for local development.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | random per start | Signs the cart/flash cookie and keys the email-code HMAC. **Set a fixed value in production.** |
+| `DATABASE` | `instance/secureshop.db` | SQLite file path |
+| `SESSION_COOKIE_SECURE` | `0` | Set `1` behind HTTPS: `Secure` flag, `__Host-sid` name, HSTS header |
+| `SESSION_BIND_IP` | `0` | `1` binds a session to /24 IPv4 or /64 IPv6. Off by default; see section 9 |
+| `BEHIND_PROXY` | unset | `1` trusts one `X-Forwarded-For` hop — only behind your own proxy |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN` | `localhost`, `http://localhost:5000` | Passkey identity; change for a real domain |
+| `SMTP_*`, `MAIL_FROM_NAME` | unset / `587` / `starttls` | Gmail delivery. Without `SMTP_HOST`, codes print to the terminal as `[DEV MAIL]` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | unset | Enables “Continue with Google”; button is always shown |
+
+<details>
+<summary><strong>Gmail setup (App Password)</strong></summary>
+
+Use a dedicated Gmail account, not a personal one.
+
+1. Turn on 2-Step Verification: <https://myaccount.google.com/security>.
+2. Create an App Password: <https://myaccount.google.com/apppasswords> → name it `SecureShop`. Google shows it **once**.
+3. Put it in root `.env`:
+
+   ```ini
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_SECURITY=starttls
+   SMTP_USER=yourshop@gmail.com
+   SMTP_PASSWORD=abcd efgh ijkl mnop
+   ```
+
+   Spaces in the password are ignored.
+4. Test: `flask --app app send-test-mail you@example.com` (prints `OK` or the reason).
+
+| Problem | Fix |
+|---|---|
+| `rejected the login (code 535)` | Wrong/revoked App Password, or you used the normal password |
+| App Passwords page missing | 2-Step Verification is off, or the account is protected/admin-blocked |
+| Timeout / `OSError` | Port 587 blocked: try `SMTP_PORT=465`, `SMTP_SECURITY=ssl` |
+| Mail in spam | Mark *Not spam* once |
+| Sender shows Gmail address | Normal for Gmail |
+
+A normal Gmail account sends ~500 messages/day. The password is never logged. If it leaks, revoke it on the same Google page.
+
+</details>
+
+<details>
+<summary><strong>Google sign-in setup</strong></summary>
+
+1. Create a project at <https://console.cloud.google.com/> named `SecureShop`.
+2. Configure the OAuth consent screen: External, app name `SecureShop`, support email, default scopes. Leave it in **Testing** and add every teammate's Gmail as a Test user.
+3. Create an OAuth client (Web application) with exactly this redirect URI:
+
+   ```text
+   http://localhost:5000/auth/google/callback
+   ```
+
+4. Copy the Client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. Restart `python app.py`.
+
+`redirect_uri_mismatch` means the registered URI differs from `GOOGLE_REDIRECT_URI`. `access_denied` usually means the Gmail is not on the Test users list.
+
+</details>
+
+---
+
+## 3. Test accounts and login flow
+
+| Role | Email | Password | Store credit |
+|---|---|---|---|
+| Admin | `admin@secureshop.local` | `Admin#12345` | $1000.00 |
+| User | `user@secureshop.local` | `User#12345` | $100.00 |
+
+New registrations get $100.00 credit. Demo coupon: `WELCOME10` (10% off). The newsletter issues a single-use 10% coupon.
+
+**Registration and login both end in a second factor.**
+
+- **Register:** the form goes straight to *Set up two-step verification*. Choose **Email code** or **Passkey**; an emailed code is sent first. That code is also the email confirmation — there is no separate link step.
+- **Later logins:** password, then emailed code or passkey.
+- **Seeded accounts:** asked to set up two-step verification on first login.
+- **No SMTP configured:** the code is printed in the server terminal as `[DEV MAIL]`.
+- Method can be changed later on the Account page (requires the password).
+
+---
+
+## 4. Project layout and architecture
+
+**Root files** are the entry point and shared plumbing. **Feature folders** are named after what they do. `templates/` and `static/` stay at the root for Flask. `naive/` is a separate vulnerable app and is never imported by `app.py`.
+
+```text
+secureshop/
+├── app.py                 app factory, security headers, error pages
+├── config.py              settings + .env loader
+├── db.py / schema.sql     SQLite helper, seed data, tables
+├── requirements*.txt      runtime and test dependencies
+├── .env.example           copy to root .env (git-ignored)
+├── README.md / TIMELINE.md
+├── identity/              auth, account, sessions, mfa, passkeys, google_login
+├── catalog/               product list, search, filter, detail
+├── cart/                  session cart + coupon
+├── commerce/              orders + newsletter marketing
+├── administration/        admin panel
+├── services/              mailer
+├── templates/  static/  tests/  instance/
+└── naive/                 deliberately vulnerable twin (README inside)
+```
+
+```text
+Browser ──► app.py (factory, CSP, headers, error pages)
+               │
+               ├─ identity/auth.py        register / password step / logout / decorators
+               ├─ identity/mfa.py         email codes, enrolment, pending login, method switch
+               ├─ identity/passkeys.py    WebAuthn JSON API + static/js/passkey.js
+               ├─ identity/google_login.py Google OIDC (state, nonce, PKCE, safe linking)
+               ├─ identity/sessions.py    hashed token, rotation, timeouts, revocation, audit
+               ├─ identity/account.py     profile, password change, active sessions
+               ├─ services/mailer.py      SMTP STARTTLS/SSL, dev-console fallback
+               ├─ catalog/catalog.py      browse / search / filter
+               ├─ cart/cart.py            cart + coupon (prices from DB)
+               ├─ commerce/marketing.py   newsletter → single-use coupon
+               ├─ commerce/orders.py      checkout, confirmation, history
+               └─ administration/admin.py users, products, coupons
+             db.py ──► SQLite (users, products, coupons, orders, sessions,
+                              security_events, email_codes, passkeys, ...)
+```
+
+**Registration:** `register` → unconfirmed account → setup code emailed → email code confirms address → [passkey registered] → `finish_login()`.
+
+**Login:** password OK → `session["pending"]` (not logged in, only `/mfa/*` for 10 min) → email code or passkey → `identity/auth.py::finish_login()` creates the one server-side session. Google sign-in does its own MFA and goes straight to `finish_login()`.
+
+**Checkout:** the cart stores only `{product_id: qty}`. Inside one `BEGIN IMMEDIATE`, the server re-reads prices, stock, coupon and credit, so the browser cannot set a price.
+
+---
+
+## 5. Features — done
+
+| Brief §2 feature | Where | Status |
+|---|---|---|
+| Registration, confirmation, login, logout | `identity/auth.py`, `identity/mfa.py`, `identity/passkeys.py`, `identity/google_login.py` | Working |
+| Product catalogue with search/filter | `catalog/catalog.py` | Working |
+| Cart: add, remove, change quantity, session-persistent | `cart/cart.py` | Working |
+| Coupons at checkout; newsletter issues a coupon | `cart/cart.py`, `commerce/marketing.py` | Working |
+| Checkout with store credit, confirmation, order history | `commerce/orders.py` | Working |
+| Account page: profile and own orders | `identity/account.py` | Working |
+| Admin panel: users, products, coupons | `administration/admin.py` | Working |
+| Usability: navigation, errors, desktop/mobile | `templates/`, `static/style.css` | Working |
+| Bonus: email MFA, passkeys, Google login, session list | section 6 | Working |
+
+---
+
+## 6. Security coverage — done
+
+These rows seed the **Security Coverage Matrix** (section 8). “Partial” means the defence exists but the topic is not complete; the gap is in section 7.
+
+| # | Attack / weakness | Defence | Code | Evidence |
+|---|---|---|---|---|
+| 1 | SQL injection | Bound `?` parameters everywhere; dynamic fragment only appends constants; LIKE wildcards escaped; `<int:>` path IDs | `db.py`, all feature modules, `catalog/catalog.py` | `test_injection_xss.py`: AST scan + 20+ live payloads |
+| 2 | Reflected/stored XSS | Jinja autoescape, no `\|safe`/inline handlers, CSP `script-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'` | `app.py`, `templates/` | `test_injection_xss.py` DOM parser; Chromium blocked an injected script |
+| 3 | Session hijacking / cookie theft | 256-bit opaque token, DB stores SHA-256, UA binding, HttpOnly + SameSite=Strict + `Secure`/`__Host-` on HTTPS | `identity/sessions.py` | `test_sessions.py`: stolen cookie rejected and revoked |
+| 4 | Replay / stale tokens / fixation | 15-min rotation with 30 s grace, 30-min idle + 8-h absolute timeouts, server-side revocation | `identity/sessions.py`, `identity/auth.py` | `test_sessions.py` |
+| 5 | Credential stuffing / stolen password | Password alone never logs in; MFA required for every local account | `identity/auth.py`, `identity/mfa.py` | `test_mfa.py` |
+| 6 | Email-code brute force | 6-digit CSPRNG, HMAC-stored, single-use, 10-min expiry, 5 tries, 30 s cooldown, 10-failure lockout | `identity/mfa.py` | `test_mfa.py` |
+| 7 | MFA enrolment takeover | Cannot enrol over an existing method; first enrolment requires the emailed code | `identity/mfa.py` | `test_mfa.py` §10–11 |
+| 8 | Phishing / AiTM | Passkeys bound to origin; user verification required | `identity/passkeys.py` | `test_passkeys.py`: wrong origin/RP/key/user, replay, clone |
+| 9 | OAuth attacks | `state`, `nonce`, PKCE S256, fixed redirect, signature/audience/expiry, `email_verified` | `identity/google_login.py` | `test_google.py` |
+| 10 | Account pre-hijacking via Google | Unconfirmed squatters' password, passkeys and sessions are discarded | `identity/google_login.py` | `test_google.py` §6 |
+| 11 | Broken access control *(partial)* | `login_required`, `admin_required`, 404 for another user's order, admin cannot change own role | `identity/auth.py`, `commerce/orders.py`, `administration/admin.py` | `smoke_test.py` |
+| 12 | Price / quantity tampering | Prices from DB, qty 1–99, stock/credit rechecked in transaction | `cart/cart.py`, `commerce/orders.py` | `smoke_test.py` |
+| 13 | Weak credential storage | Salted scrypt (Werkzeug) | `identity/auth.py` | `smoke_test.py` |
+| 14 | Hard-coded secrets *(partial)* | Secrets from env / git-ignored `.env`, never logged | `config.py`, `services/mailer.py` | `test_mailer.py`; scan still to do (section 7) |
+| 15 | Error information leakage | Debug off, generic 400/403/404/413/500, identical 404 for “missing”/“not yours” | `app.py` | `smoke_test.py` |
+| 16 | No audit trail *(partial)* | `security_events` for logins, failures, logouts, MFA/password changes, hijacks, OAuth | `identity/sessions.py` | `test_sessions.py`, `test_mfa.py` |
+| 17 | Mail credential theft / downgrade | TLS before AUTH, certificate + hostname verified, no password over plaintext to remote host | `services/mailer.py` | `test_mailer.py` against real TLS SMTP |
+| 18 | Email address squatting | Unproven address can be re-registered; squatter's credentials/codes wiped | `identity/auth.py` | `test_mfa.py` §13 |
+| 19 | Mail outage | Friendly failure, no unusable code left, immediate retry, failure audited | `identity/mfa.py`, `services/mailer.py` | `test_mfa.py`, `test_mailer.py` |
+
+---
+
+## 7. Work left — team checklist
+
+**How to use this section.** For every item you finish:
+
+1. Add a row to the **Security Coverage Matrix** (attack scenario, root cause, defence, code location, evidence).
+2. Show the attack working in `naive/` on port 5001 and failing in the real app on port 5000.
+3. Save the request/response or screenshot as evidence, then tick the box.
+
+Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (document why)** ⬜.
+
+### 7.1 Everyone — do these first
+
+- [ ] **Create the Git repository.** The folder is not a Git repo yet. Small commits from every member, branches, PR reviews, meaningful messages.
+- [ ] **Fix the team structure.** The brief requires **6 members (3 Red + 3 Blue)**; `TIMELINE.md` currently defines only M1–M4. Assign the six roles and update ownership.
+- [ ] **Write the Security Coverage Matrix** — one row per topic taught, using sections 6 and 7 as the starting data.
+- [ ] **Complete the naive-vs-defended demos** — `naive/` already has the stripped-down app; capture each attack there and the same request failing on the real app.
+- [ ] **Self-test with the lab tools** for every matrix row; fix what breaks and keep evidence.
+- [ ] **Run the Red Team vs Blue Team window** — findings need request, result and severity; Blue fixes and documents.
+- [ ] **Write the reports**: Security Design Report (8–12 pages), Attack Evidence Report, Red Team Penetration Test Report.
+- [ ] **Rehearse the 10–15 min demo**; every member must explain their own files in Q&A.
+
+### 7.2 M1 — identity, sessions, crypto and HTTPS
+
+- [ ] CSRF tokens on every state-changing form (today: SameSite=Strict auth cookie + passkey API guard).
+- [ ] Rate limiting and account lockout on the **password** login (email-code lockout already exists).
+- [ ] Password policy beyond 8 characters + breach-password check.
+- [ ] Remove account enumeration on register — currently a confirmed email is reported as “already registered”.
+- [ ] Recovery codes for a lost passkey; verified-identity step before any password/MFA reset.
+- [ ] HTTPS deployment profile: fixed `SECRET_KEY`, `SESSION_COOKIE_SECURE=1`, HSTS test, real SMTP, production WebAuthn RP/origin.
+- [ ] Impossible travel: log IP changes per session and alert on distant-network jumps (network binding is off by default).
+- [ ] Document randomness sources and key handling; review every crypto call.
+- [ ] **Not needed:** confirmation-link expiry — there is no link; document the existing 10-minute email-code expiry instead.
+
+### 7.3 M2 — catalogue, cart, injection and input validation
+
+- [ ] Document **command injection / path traversal** as N/A for the secure app (no shell calls, no user-chosen file paths) and add a code-scan test.
+- [ ] Document **SSRF** as N/A (only fixed Google endpoints are contacted) and add a test that no endpoint fetches a user-supplied URL.
+- [ ] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
+- [ ] Email-truncation test from the labs (255-character address must be rejected, not silently truncated) — code already caps at 254.
+- [ ] Document buffer overflow / off-by-one as N/A (memory-safe language) with the bounds tests above as evidence.
+- [ ] Insecure-deserialization code-scan test (no `pickle`/`yaml` of user input; Flask session is signed JSON).
+- [ ] Log4Shell N/A note (no Java/JNDI; logging never evaluates user input).
+
+### 7.4 M3 — commerce, admin, logging and business logic
+
+- [ ] IDOR sweep: horizontal/vertical escalation tests on **every** ID-taking route (cart, orders, admin).
+- [ ] Coupon abuse: per-user use limits, stacking and alternating-code replay tests (naive app demonstrates the attack).
+- [ ] Race-condition test on checkout: stock, credit and coupon under concurrent requests (`BEGIN IMMEDIATE` exists but is untested).
+- [ ] Workflow-bypass / step-skipping tests: pending MFA state, checkout steps, admin actions.
+- [ ] Admin **security log** page plus alert thresholds (failure bursts, session-hijack events).
+- [ ] Admin-action logging for repudiation (who changed what) — currently only auth events are audited.
+- [ ] Help-desk social-engineering policy: no password/MFA reset without a verified-identity step.
+- [ ] Fault-injection tests: DB error during checkout, mail failure during login, confirm no partial state.
+- [ ] **Bonus:** behavioural / RAT / bot checks (request-rate and timing anomalies on login and checkout).
+
+### 7.5 M4 — supply chain, configuration, matrix and reports
+
+- [ ] Pin dependency versions **with hashes**, add `pip-audit`, publish an SBOM list, and remove unused packages (e.g. `flask-cors` is installed locally but not declared or used).
+- [ ] CI check for pinned dependencies and a **secret-scan** test (no hardcoded credentials in source).
+- [ ] Security misconfiguration review: remove/regenerate demo credentials for “production”, CORS stance, static/directory exposure check, debug off.
+- [ ] Software/data integrity notes for updates; review of every `session` write.
+- [ ] Lead the **Security Design Report** (threat model + full matrix); collect the Attack Evidence and Red Team reports.
+- [ ] Write the demo script and keep the README/TIMELINE updated after every PR.
+
+---
+
+## 8. Course deliverables and deadlines
+
+| Deliverable | Owner | Status |
+|---|---|---|
+| Source in Git, meaningful commits from every member | all | ✅ repo not created yet |
+| README: setup, test accounts, one-page architecture | M4 | ✅ this file |
+| Security Coverage Matrix | all, each owns their rows | ❌ start from sections 6–7 |
+| Naive-vs-defended demo for every topic | each topic owner | 🟡 `naive/` app exists; per-topic evidence pending |
+| Self-test with lab tools + kept evidence | all | ❌ |
+| Red Team vs Blue Team exercise + findings report | 3 Red / 3 Blue | ❌ |
+| Security Design Report (8–12 pages) | M4 lead, all contribute | ❌ |
+| Attack Evidence Report | all | ❌ |
+| Red Team Penetration Test Report | Red members | ❌ |
+| Live demo (10–15 min) + individual Q&A | all | ❌ |
+
+**Deadlines from the brief:** Week 9 Phase 1 (requirements, design, threat model, first defended version) → Week 10 Phase 1 discussion (5 marks) → Week 14 Phase 2 (15 marks: complete site, matrix, reports, Red Team, demo).
+
+---
+
+## 9. Design decisions and trade-offs
+
+- **Network binding is off by default.** It logs people out when they move between Wi-Fi and mobile data; User-Agent binding stays on. Enable with `SESSION_BIND_IP=1` for higher assurance. The planned replacement is IP-change logging + alert (section 7.2).
+- **A fingerprint mismatch revokes the session for everyone** (fail closed): the real user logs in again, the thief gets nothing.
+- **Google sign-in skips our second factor.** Google applies its own MFA and there is no local password to phish. A linked account can therefore be entered both ways — be ready to defend this in Q&A.
+- **Auto-linking by email** happens only to a *confirmed* local account and only when Google reports `email_verified: true`; unconfirmed squatters are handled safely.
+- **Email codes are weaker than passkeys** (email can be phished/intercepted). They are offered because the brief asks for email MFA; passkeys are recommended.
+- **Binding and CSP are defence in depth.** User-Agent/IP are not secrets; HTTPS, HttpOnly and XSS defences cover the rest.
+- **Email confirmation is merged into two-step setup** — one code proves the address and confirms the account.
+- **Dev-mode email prints to the console** — set `SMTP_HOST` for real delivery.
+- **Passkeys need `localhost`**, not `127.0.0.1`, and a modern browser.
+
+---
+
+## 10. Tests
+
+```bash
+pip install -r requirements-dev.txt      # once
+python tests/smoke_test.py               # 43  features end to end
+python tests/test_sessions.py            # 33  cookie theft, rotation, timeouts, revocation
+python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
+python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
+python tests/test_google.py              # 37  state/nonce/PKCE, linking, pre-hijack
+python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live payloads + CSP
+python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
+```
+
+**281 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+
+One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
+
+---
+
+## 11. Team workflow
+
+Ownership and the push order are in **`TIMELINE.md`**. Rules:
+
+- Small commits that only touch **your own** files.
+- Work on a branch (`feat/<name>`), open a PR, someone else reviews before merge.
+- Always `git pull` before pushing.
+- Every member must be able to explain every line they submit.
+- Each Phase 3 item is its own commit **plus** a Coverage Matrix row **plus** a naive-vs-defended demo.
+
+---

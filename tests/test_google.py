@@ -1,0 +1,176 @@
+"""Login with Google: flow protections and account linking. Network calls to Google are stubbed.
+Run: python tests/test_google.py"""
+import sqlite3
+from urllib.parse import parse_qs, urlparse
+
+import helpers
+from identity import google_login
+from helpers import Counter, full_login, make_app
+
+t = Counter()
+check = t.check
+CFG = {"GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com", "GOOGLE_CLIENT_SECRET": "s3cret"}
+
+
+def row(app, sql, args=()):
+    con = sqlite3.connect(app.db_path)
+    con.row_factory = sqlite3.Row
+    out = con.execute(sql, args).fetchall()
+    con.commit()
+    con.close()
+    return out
+
+
+def start(c):
+    r = c.get("/auth/google/start")
+    return r, {k: v[0] for k, v in parse_qs(urlparse(r.headers["Location"]).query).items()}
+
+
+def fake_google(claims=None, raise_on_exchange=False):
+    """Replace the two functions that talk to Google. Returns a function that sets claims."""
+    state = {"claims": claims}
+
+    def exchange(code, verifier):
+        if raise_on_exchange:
+            raise RuntimeError("token endpoint error")
+        state["verifier"] = verifier
+        return "fake-id-token"
+
+    def verify(raw):
+        return dict(state["claims"])
+
+    google_login.exchange_code = exchange
+    google_login.verify_id_token = verify
+    return state
+
+
+fake_state = {}
+
+
+def sign_in(app, sub="g-111", email="newbuyer@gmail.com", verified=True, nonce_override=None, extra=None, client=None):
+    c = client or app.test_client()
+    _, q = start(c)
+    claims = {"sub": sub, "email": email, "email_verified": verified, "nonce": nonce_override or q["nonce"]}
+    claims.update(extra or {})
+    global fake_state
+    fake_state = fake_google(claims)
+    r = c.get(f"/auth/google/callback?code=abc&state={q['state']}")
+    return c, r, q
+
+
+# 1. not configured: button is still visible and explains itself --------------------------------------------------
+app = make_app()
+check("login page ALWAYS shows the Google button", b"Continue with Google" in app.test_client().get("/login").data)
+check("register page shows the Google button too", b"Sign up with Google" in app.test_client().get("/register").data)
+c = app.test_client()
+r = c.get("/auth/google/start", follow_redirects=True)
+check("unconfigured: clicking explains Google login is not set up (no crash, no 404)",
+      r.status_code == 200 and b"not set up on this server yet" in r.data)
+r = c.get("/auth/google/callback?code=x&state=y", follow_redirects=True)
+check("unconfigured: callback is also handled gracefully and logs nobody in",
+      b"not set up on this server yet" in r.data and c.get_cookie("sid") is None)
+
+# 2. the redirect to Google -------------------------------------------------------------------------------------
+app = make_app(**CFG)
+c = app.test_client()
+r, q = start(c)
+check("redirects to accounts.google.com", r.headers["Location"].startswith("https://accounts.google.com/"))
+check("authorization-code flow with openid scope", q["response_type"] == "code" and "openid" in q["scope"])
+check("redirect_uri comes from config (not the Host header)", q["redirect_uri"] == "http://localhost:5000/auth/google/callback")
+check("PKCE S256 challenge present", q["code_challenge_method"] == "S256" and len(q["code_challenge"]) >= 43)
+check("state and nonce are long random values", len(q["state"]) >= 40 and len(q["nonce"]) >= 40 and q["state"] != q["nonce"])
+r2, q2 = start(app.test_client())
+check("state differs on every attempt", q2["state"] != q["state"])
+
+# 3. callback protections ----------------------------------------------------------------------------------------
+c, r, q = sign_in(app)
+check("valid sign-in succeeds", r.status_code == 302 and c.get("/orders").status_code == 200)
+import base64, hashlib
+sent_verifier = fake_state["verifier"]
+expected_challenge = base64.urlsafe_b64encode(hashlib.sha256(sent_verifier.encode()).digest()).rstrip(b"=").decode()
+check("PKCE: verifier sent to Google matches the challenge sent earlier", expected_challenge == q["code_challenge"])
+
+c = app.test_client()
+fake_google({"sub": "x", "email": "a@b.co", "email_verified": True, "nonce": "n"})
+r = c.get("/auth/google/callback?code=abc&state=forged", follow_redirects=True)
+check("callback without a prior start (forged state) is rejected",
+      c.get_cookie("sid") is None and b"could not be verified" in r.data)
+
+c = app.test_client()
+_, q = start(c)
+fake_google({"sub": "g-2", "email": "z@gmail.com", "email_verified": True, "nonce": q["nonce"]})
+c.get("/auth/google/callback?code=abc&state=WRONG-STATE")
+check("wrong state is rejected", c.get_cookie("sid") is None)
+c.get(f"/auth/google/callback?code=abc&state={q['state']}")
+check("...and the state was burned, so even the right one now fails", c.get_cookie("sid") is None)
+
+c, r, q = sign_in(app, nonce_override="not-the-nonce", sub="g-3", email="n@gmail.com")
+check("nonce mismatch (replayed ID token) is rejected", c.get_cookie("sid") is None)
+c, r, q = sign_in(app, verified=False, sub="g-4", email="uv@gmail.com")
+check("unverified Google email is rejected", c.get_cookie("sid") is None and not row(app, "SELECT 1 FROM users WHERE email='uv@gmail.com'"))
+c = app.test_client()
+_, q = start(c)
+fake_google({"sub": "g-5", "email": "ev@gmail.com", "email_verified": "true", "nonce": q["nonce"]})
+c.get(f"/auth/google/callback?code=abc&state={q['state']}")
+check("email_verified must be boolean true, not a truthy string", c.get_cookie("sid") is None)
+c = app.test_client()
+_, q = start(c)
+fake_google(raise_on_exchange=True, claims={})
+c.get(f"/auth/google/callback?code=abc&state={q['state']}")
+check("failed token exchange / bad ID token signature is rejected", c.get_cookie("sid") is None)
+c = app.test_client()
+r = c.get("/auth/google/callback?error=access_denied")
+check("user cancelling at Google is handled", r.status_code == 302 and c.get_cookie("sid") is None)
+c = app.test_client()
+_, q = start(c)
+with c.session_transaction() as s:
+    s["google_oauth"]["ts"] -= 3600
+c.get(f"/auth/google/callback?code=abc&state={q['state']}")
+check("stale state (older than 10 min) is rejected", c.get_cookie("sid") is None)
+
+# 4. new account created from Google -------------------------------------------------------------------------------
+app = make_app(**CFG)
+c, r, q = sign_in(app, sub="g-new", email="Fresh.User@Gmail.com")
+u = row(app, "SELECT * FROM users WHERE google_sub='g-new'")[0]
+check("account created, email lower-cased, provider=google", u["email"] == "fresh.user@gmail.com" and u["auth_provider"] == "google")
+check("starting credit applied and account confirmed", u["credit_cents"] == 10000 and u["confirmed"] == 1)
+check("Google login needs no second factor (Google did MFA)", c.get("/orders").status_code == 200)
+check("login recorded as google in the audit log", bool(row(app, "SELECT 1 FROM security_events WHERE event='login_success' AND detail='google'")))
+c.post("/logout")
+c2, r, _ = sign_in(app, sub="g-new", email="Fresh.User@Gmail.com")
+check("second sign-in finds the same account (matched by sub)", len(row(app, "SELECT 1 FROM users WHERE google_sub='g-new'")) == 1 and c2.get("/orders").status_code == 200)
+c3, r, _ = sign_in(app, sub="g-new", email="changed.at.google@gmail.com")
+check("matching uses the stable sub, not the email", len(row(app, "SELECT 1 FROM users")) == 3 and c3.get("/orders").status_code == 200)
+check("Google-only accounts hide password and MFA settings", b"managed by your Google account" in c3.get("/account/").data)
+pw = app.test_client().post("/login", data={"email": "fresh.user@gmail.com", "password": "anything-at-all"})
+check("password login is impossible for Google-created accounts", pw.status_code == 200 and b"Incorrect" in pw.data)
+
+# 5. linking to existing local accounts ------------------------------------------------------------------------------
+app = make_app(**CFG)
+c, r, _ = sign_in(app, sub="g-link", email="user@secureshop.local")
+check("verified Google email links to the confirmed local account", row(app, "SELECT google_sub FROM users WHERE email='user@secureshop.local'")[0]["google_sub"] == "g-link")
+check("...and logs in as that account", c.get("/orders").status_code == 200)
+pwc = app.test_client()
+pwc.post("/login", data={"email": "user@secureshop.local", "password": "User#12345"})
+check("linked account still requires MFA for password logins", pwc.get("/orders").status_code == 302)
+c, r, _ = sign_in(app, sub="g-DIFFERENT", email="user@secureshop.local")
+check("a different Google identity cannot claim an already-linked account", c.get_cookie("sid") is None)
+
+# 6. pre-hijack defence for unconfirmed accounts -----------------------------------------------------------------------
+app = make_app(**CFG)
+atk = app.test_client()
+atk.post("/register", data={"email": "victim@gmail.com", "username": "attacker", "password": "AttackerPw1!"})
+check("attacker pre-registered the victim's address (unconfirmed)", row(app, "SELECT confirmed FROM users WHERE email='victim@gmail.com'")[0]["confirmed"] == 0)
+c, r, _ = sign_in(app, sub="g-victim", email="victim@gmail.com")
+u = row(app, "SELECT * FROM users WHERE email='victim@gmail.com'")[0]
+check("real owner signs in with Google and gets the account", c.get("/orders").status_code == 200 and u["confirmed"] == 1)
+bad = app.test_client().post("/login", data={"email": "victim@gmail.com", "password": "AttackerPw1!"})
+check("the attacker's password no longer works", b"Incorrect" in bad.data)
+
+# 7. disabled account ---------------------------------------------------------------------------------------------------
+app = make_app(**CFG)
+row(app, "UPDATE users SET active = 0 WHERE email='user@secureshop.local'")
+c, r, _ = sign_in(app, sub="g-dis", email="user@secureshop.local")
+check("disabled accounts cannot sign in with Google", c.get_cookie("sid") is None)
+
+t.finish()

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Order history{% endblock %}
+{% block content %}
+<h1>Order history</h1>
+{% if orders %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Order</th><th>Date</th><th>Total</th></tr></thead>
+  <tbody>
+  {% for o in orders %}
+  <tr><td><a href="{{ url_for('orders.confirmation', order_id=o['id']) }}">#{{ o['id'] }}</a></td>
+      <td>{{ o['created_at'] }}</td><td>{{ o['total_cents']|money }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>You have no orders yet. <a href="{{ url_for('catalog.index') }}">Start shopping</a></p>
+{% endif %}
+{% endblock %}
