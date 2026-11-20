@@ -31,6 +31,37 @@ def init_db():
     db.commit()
 
 
+def migrate_auth_schema():
+    """Apply additive session and recovery-code changes to existing databases."""
+    db = get_db()
+    table = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'"
+    ).fetchone()
+    if table is None:
+        raise RuntimeError("The sessions table is missing; initialize the database first.")
+
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
+    additions = {
+        "revoked_reason": "TEXT",
+        "ip": "TEXT NOT NULL DEFAULT ''",
+        "travel_alerted": "INTEGER NOT NULL DEFAULT 0",
+    }
+    for name, definition in additions.items():
+        if name not in columns:
+            db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {definition}")
+
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS recovery_codes ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+        "code_hash TEXT NOT NULL, "
+        "created_at INTEGER NOT NULL, "
+        "used_at INTEGER)"
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id)")
+    db.commit()
+
+
 def seed(db):
     users = [
         ("admin@secureshop.local", "admin", "Admin#12345", "admin", 100000),

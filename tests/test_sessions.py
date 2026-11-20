@@ -61,6 +61,25 @@ def raw(path, sql, args=()):
     return out
 
 
+# 0. additive migration for a database created before session metadata columns -----------
+legacy_path = os.path.join(tempfile.mkdtemp(), "legacy.db")
+legacy = sqlite3.connect(legacy_path)
+legacy.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL)")
+legacy.execute("INSERT INTO sessions (token_hash) VALUES ('preserved-session')")
+legacy.commit()
+legacy.close()
+legacy_app = helpers.create_app({"DATABASE": legacy_path, "TESTING": True})
+with legacy_app.app_context():
+    helpers.dbmod.migrate_auth_schema()
+columns = {row["name"] for row in raw(legacy_path, "PRAGMA table_info(sessions)")}
+check("legacy session schema gets required metadata columns",
+      {"revoked_reason", "ip", "travel_alerted"}.issubset(columns))
+check("session schema migration preserves existing rows",
+      raw(legacy_path, "SELECT token_hash FROM sessions")[0]["token_hash"] == "preserved-session")
+check("legacy schema gets the recovery-code table",
+      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovery_codes'")))
+
+
 # 1. cookie shape ---------------------------------------------------------------
 app, path = make_app()
 c = app.test_client()

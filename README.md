@@ -6,8 +6,9 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 377 checks across 8 suites, all passing |
-| Current state | Features + core defences working; Git history, Coverage Matrix, naive demos and reports still to finish |
+| Tests | 380 checks across 8 suites |
+| Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
+| Current state | Features + core defences working; Coverage Matrix, naive demos and reports still to finish |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
 
@@ -36,9 +37,9 @@
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
-| Automated tests | ✅ Done | 377 passing across 8 suites |
+| Automated tests | ✅ Done | 380 passing across 8 suites |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
-| Git repository | ❌ Not done | The folder is not a Git repo yet; need meaningful commits from every member |
+| Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits from every member still need verification |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
 | Reports and Red/Blue exercise | ❌ Not done | Required for Phase 2 |
 | Team split | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4 |
@@ -56,11 +57,19 @@ python app.py                       # creates instance/secureshop.db on first ru
 
 Open **<http://localhost:5000>**, not `127.0.0.1` — WebAuthn/passkeys refuse an IP address as the site identity.
 
-Reset and reseed the database after a schema change:
+`schema.sql` is the fresh-database blueprint. **Do not run `init-db` on a database with data to apply a schema change**: the script drops and recreates tables. The app applies the additive auth-schema upgrades described below on startup.
+
+To deliberately reset and reseed a disposable database:
 
 ```bash
 flask --app app init-db
 ```
+
+### Existing database schema upgrades
+
+The secure database schema includes the session IP/travel-alert fields and the `recovery_codes` table. Older local SQLite files may predate those definitions: during sign-in, that produced `sessions has no column named ip`, and then the account page reported `no such table: recovery_codes`.
+
+The root cause was a stale database file, not a missing definition in `schema.sql`. On startup, `app.py` now calls the additive `db.migrate_auth_schema()` migration. It adds missing `sessions` columns (`revoked_reason`, `ip`, `travel_alerted`) and creates `recovery_codes` plus its index if absent. It keeps existing rows and can be run on every startup; it is not a general migration system for arbitrary future schema changes.
 
 Run the vulnerable demo separately (own database, own port):
 
@@ -275,7 +284,7 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 
 ### 7.1 Everyone — do these first
 
-- [ ] **Create the Git repository.** The folder is not a Git repo yet. Small commits from every member, branches, PR reviews, meaningful messages.
+- [x] **Create the Git repository.** The repository and `feat/m1-hardening` branch exist. Continue with small commits, PR reviews, and meaningful contributions from every member.
 - [ ] **Fix the team structure.** The brief requires **6 members (3 Red + 3 Blue)**; `TIMELINE.md` currently defines only M1–M4. Assign the six roles and update ownership.
 - [ ] **Write the Security Coverage Matrix** — one row per topic taught, using sections 6 and 7 as the starting data.
 - [ ] **Complete the naive-vs-defended demos** — `naive/` already has the stripped-down app; capture each attack there and the same request failing on the real app.
@@ -370,7 +379,7 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 ```bash
 pip install -r requirements-dev.txt      # once
 python tests/smoke_test.py               # 44  features end to end
-python tests/test_sessions.py            # 33  cookie theft, rotation, timeouts, revocation
+python tests/test_sessions.py            # 36  cookie theft, rotation, timeouts, revocation, legacy-schema migration
 python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
@@ -379,7 +388,7 @@ python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live paylo
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 ```
 
-**377 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**380 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
@@ -396,3 +405,23 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - Each Phase 3 item is its own commit **plus** a Coverage Matrix row **plus** a naive-vs-defended demo.
 
 ---
+
+## Updates
+
+### Belal
+
+### John
+
+- **Application and baseline defenses:** built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo, and protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
+- **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
+- **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
+- **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying additive startup migrations for `revoked_reason`, `ip`, `travel_alerted`, and `recovery_codes`, preserving existing rows.
+- **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 380.
+
+### Mohamed Hesham
+
+### Mohamed Ashraf
+
+### Omar Ahmed
+
+### Omar Gaafar

@@ -110,8 +110,9 @@ if __name__ == "__main__":
     # Real deployments terminate TLS at a reverse proxy instead; see docs/M1_security_notes.md.
     https = "--https" in sys.argv
     app = create_app()
-    if not os.path.exists(app.config["DATABASE"]):
-        with app.app_context():
+    with app.app_context():
+        if not os.path.exists(app.config["DATABASE"]):
             db.init_db()
+        db.migrate_auth_schema()
     # debug=False: the Werkzeug debugger allows code execution and must never be exposed.
     app.run(host="localhost", port=5000, debug=False, ssl_context="adhoc" if https else None)
