@@ -323,7 +323,7 @@ Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests:
 - [x] Insecure-deserialization scan (no `pickle`/`yaml`); forged and tampered session cookies ignored.
 - [x] Log4Shell N/A note.
 - [x] **Found and fixed:** IDs above 2⁶³−1 crashed every `<int:>` route with a 500 (`converters.py`); `cart.update` accepted withdrawn products; `int()` accepted Unicode digits as quantities.
-- [ ] Naive-vs-defended demo and saved evidence for each item above (README §7 rule; steps in `docs/M2_security_notes.md` §4).
+- [x] Naive-vs-defended demos with saved evidence: transcripts + screenshots in `evidence/m2/` (command injection, path traversal, SSRF, quantity/price tampering, integer overflow before/after the fix).
 
 ### 7.4 M3 — commerce, admin, logging and business logic
 
@@ -437,3 +437,4 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **M2 input validation:** added `tests/test_m2_input_validation.py` (51 checks): AST scans proving no command injection, path traversal, SSRF or insecure deserialization paths, plus live bounds tests for IDs, quantities, search text, email length and coupon codes.
 - **Fixes:** bounded `<int:>` URL converter so oversized IDs return 404 instead of crashing with `OverflowError` (`converters.py`); strict ASCII quantity parsing and withdrawn-product handling in `cart/cart.py`.
 - **Docs:** `docs/M2_security_notes.md` with matrix rows, N/A justifications, findings and demo steps.
+- **Evidence:** `evidence/m2/` holds naive-vs-defended request/response transcripts and screenshots for every M2 demo, reproducible with `evidence/m2/capture.py`.

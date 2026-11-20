@@ -46,6 +46,9 @@ python tests/test_m2_input_validation.py
 
 ## 4. Naive-vs-defended demos
 
+**Captured:** transcripts and screenshots for every row below are in
+[`evidence/m2/`](../evidence/m2/README.md), recorded with `evidence/m2/capture.py`.
+
 Run `python naive/app.py` (port 5001) and `python app.py` (port 5000), then send the same
 request to both. Save both responses as evidence.
 
