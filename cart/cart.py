@@ -1,4 +1,6 @@
 """Session cart and coupon application. Owner: Member 2."""
+import re
+
 from flask import (Blueprint, flash, redirect, render_template, request,
                    session, url_for)
 
@@ -7,13 +9,15 @@ from db import get_db
 bp = Blueprint("cart", __name__, url_prefix="/cart")
 
 MAX_QTY = 99
+# Whitelist, not int(): Python's int() also accepts "+5", "1_0", " 7 " and non-ASCII digits such
+# as "٣". Only 1-2 plain ASCII digits are a quantity; the range check below does the rest.
+QTY_RE = re.compile(r"[0-9]{1,2}", re.ASCII)
 
 
 def parse_qty(raw):
-    try:
-        qty = int(raw)
-    except (TypeError, ValueError):
+    if not isinstance(raw, str) or not QTY_RE.fullmatch(raw):
         return None
+    qty = int(raw)
     return qty if 1 <= qty <= MAX_QTY else None
 
 
@@ -92,8 +96,14 @@ def update(product_id):
     elif qty is None:
         flash(f"Quantity must be a whole number between 1 and {MAX_QTY}.", "error")
     else:
-        product = get_db().execute("SELECT stock FROM products WHERE id = ?", (product_id,)).fetchone()
-        if product is None or qty > product["stock"]:
+        product = get_db().execute(
+            "SELECT stock FROM products WHERE id = ? AND active = 1", (product_id,)).fetchone()
+        if product is None:
+            # Withdrawn by an admin since it was added: drop it instead of updating it.
+            cart.pop(str(product_id), None)
+            session.modified = True
+            flash("That product is no longer available.", "error")
+        elif qty > product["stock"]:
             flash("Not enough stock for that quantity.", "error")
         else:
             cart[str(product_id)] = qty
