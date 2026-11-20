@@ -8,12 +8,19 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect,
                    render_template, request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from identity import sessions
+from identity import csrf, passwords, sessions, throttle
 from db import get_db
 
 bp = Blueprint("auth", __name__)
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+# Checked against when the email is unknown, so "no such user" takes as long as "wrong password"
+# and response timing cannot be used to enumerate accounts.
+_DUMMY_HASH = generate_password_hash("timing-equaliser-not-a-real-password")
+
+REGISTER_MESSAGE = ("Account created. Last step: choose how you will verify it's you. "
+                    "We email you a code to confirm your address.")
 
 
 def finish_login(user, method):
@@ -26,6 +33,8 @@ def finish_login(user, method):
         sessions.revoke(g.auth_session["id"], "relogin")
     session.pop("pending", None)
     session.pop("mfa_switch", None)
+    session.pop("decoy", None)
+    csrf.rotate()  # a token seen before login must not work after it
     g.new_auth_token = sessions.create(user["id"])
     sessions.log_event("login_success", user["id"], method)
     flash(f"Welcome back, {user['username']}!", "success")
@@ -49,6 +58,9 @@ def load_user():
     elif getattr(g, "session_ended", None) == "fingerprint_mismatch":
         flash("You were signed out because your session was used from a different "
               "device or network. Please log in again.", "error")
+    elif getattr(g, "session_ended", None) == "impossible_travel":
+        flash("You were signed out because your session suddenly moved to a very different "
+              "network. Please log in again.", "error")
     elif getattr(g, "session_ended", None) in ("idle_timeout", "expired"):
         flash("Your session expired. Please log in again.", "info")
 
@@ -100,12 +112,16 @@ def register():
         password = request.form.get("password", "")
         error = None
 
+        if throttle.register_blocked():
+            sessions.log_event("register_throttled", None, email[:100])
+            flash("Too many sign-ups from your network. Please try again later.", "error")
+            return render_template("register.html"), 429
         if not EMAIL_RE.match(email) or len(email) > 254:
             error = "Please enter a valid email address."
         elif not (3 <= len(username) <= 30):
             error = "Username must be 3-30 characters."
-        elif len(password) < 8:
-            error = "Password must be at least 8 characters."
+        else:
+            error = passwords.problem(password, email=email, username=username)
 
         if error is None:
             db = get_db()
@@ -131,16 +147,26 @@ def register():
             except sqlite3.IntegrityError:
                 db.rollback()
                 user_id = None
+                existing = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
             if user_id is None:
-                error = "That email is already registered."
+                # The address belongs to a confirmed account. Saying "already registered" would let
+                # anyone test which emails have accounts (enumeration). Instead the visitor gets the
+                # exact same next page as a new sign-up; the codes it asks for can never succeed, and
+                # the real owner is emailed a notice instead of a code (see mfa.py "decoy").
+                sessions.log_event("register_existing_email", existing["id"] if existing else None)
+                session.pop("pending", None)
+                session.pop("mfa_switch", None)
+                session["decoy"] = {"uid": existing["id"] if existing else None, "ts": int(time.time())}
+                flash(REGISTER_MESSAGE, "info")
+                return redirect(url_for("mfa.gate"))
             else:
                 if existing is not None:
                     sessions.revoke_all_for_user(user_id, reason="re-registered_unconfirmed")
                 sessions.log_event("register", user_id)
                 session.pop("mfa_switch", None)
+                session.pop("decoy", None)
                 session["pending"] = {"uid": user_id, "ts": int(time.time())}
-                flash("Account created. Last step: choose how you will verify it's you. "
-                      "We email you a code to confirm your address.", "info")
+                flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
         flash(error, "error")
     return render_template("register.html")
@@ -149,14 +175,22 @@ def register():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
+        email = request.form.get("email", "").strip().lower()[:254]
+        password = request.form.get("password", "")[:current_app.config["PASSWORD_MAX_LENGTH"]]
+        blocked = throttle.login_blocked(email)
+        if blocked:
+            # Checked BEFORE the password, so a locked address gives no oracle at all. Same message
+            # whether or not the account exists.
+            sessions.log_event("login_throttled", None, f"{blocked} {throttle.email_key(email)}"[:200])
+            flash("Too many failed sign-in attempts. Please wait 15 minutes and try again.", "error")
+            return render_template("login.html"), 429
         user = get_db().execute(
             "SELECT * FROM users WHERE email = ?", (email,)
         ).fetchone()
 
-        if user is None or not check_password_hash(user["password_hash"], password):
-            sessions.log_event("login_failed", user["id"] if user else None, email[:100])
+        password_ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
+        if user is None or not password_ok:
+            sessions.log_event("login_failed", user["id"] if user else None, throttle.email_key(email))
             flash("Incorrect email or password.", "error")
         elif not user["active"]:
             flash("This account has been disabled.", "error")
@@ -179,5 +213,6 @@ def logout():
         sessions.log_event("logout", g.user["id"])
     g.clear_auth_cookie = True
     session.clear()
+    csrf.rotate()
     flash("You have been logged out.", "info")
     return redirect(url_for("catalog.index"))

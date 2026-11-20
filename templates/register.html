@@ -3,10 +3,11 @@
 {% block content %}
 <h1>Create an account</h1>
 <form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Email <input type="email" name="email" required maxlength="254" autocomplete="email"></label>
   <label>Username <input type="text" name="username" required minlength="3" maxlength="30" autocomplete="username"></label>
-  <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
-  <p class="muted">At least 8 characters. Next we email you a code to confirm your address.</p>
+  <label>Password <input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+  <p class="muted">At least 12 characters; a short phrase of several words works well. Common or breached passwords are refused. Next we email you a code to confirm your address.</p>
   <button type="submit">Register</button>
 </form>
 <p class="muted">or</p>
