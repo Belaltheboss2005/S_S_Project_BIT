@@ -4,6 +4,7 @@ import sys
 
 from flask import Flask, render_template
 
+import converters
 import db
 from administration import admin
 from cart import cart
@@ -42,6 +43,7 @@ def create_app(config_overrides=None):
         from werkzeug.middleware.proxy_fix import ProxyFix
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 
+    converters.init_app(app)  # bounded <int:> IDs; must precede blueprint registration
     db.init_app(app)
     mailer.init_app(app)
     csrf.init_app(app)
