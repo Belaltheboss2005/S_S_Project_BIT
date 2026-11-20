@@ -4,7 +4,7 @@ import sqlite3
 
 import click
 from flask import current_app, g
-from werkzeug.security import generate_password_hash
+from identity.password_hash import generate_password_hash
 
 
 def get_db():

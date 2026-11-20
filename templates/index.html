@@ -1,30 +1,64 @@
 {% extends "base.html" %}
 {% block title %}Shop{% endblock %}
 {% block content %}
-<h1>Products</h1>
-<form method="get" class="filters">
-  <input type="search" name="q" value="{{ q }}" placeholder="Search products…" maxlength="100">
-  <select name="category">
-    <option value="">All categories</option>
+<section class="shop-hero" aria-labelledby="shop-title">
+  <div class="shop-hero-copy">
+    <p class="eyebrow">Useful things, well chosen</p>
+    <h1 id="shop-title">Make room for better work.</h1>
+    <p>Everyday tech for a desk that feels more like yours. Find the small upgrades you’ll reach for daily.</p>
+    <a class="button" href="#products">Browse the collection <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="hero-screen"></div>
+    <div class="hero-keyboard"></div>
+  </div>
+</section>
+
+<section id="products" aria-labelledby="products-title">
+<div class="shop-section-heading">
+  <div>
+    <p class="eyebrow">The collection</p>
+    <h2 id="products-title">{% if q or category %}Your search{% else %}The everyday kit{% endif %}</h2>
+  </div>
+  {% if products %}<p>{{ products|length }} thoughtful finds</p>{% endif %}
+</div>
+<form method="get" class="filters" role="search">
+  <label class="sr-only" for="product-search">Search products</label>
+  <input id="product-search" type="search" name="q" value="{{ q }}" placeholder="Try “keyboard” or “audio”…" maxlength="100">
+  <label class="sr-only" for="product-category">Filter by category</label>
+  <select id="product-category" name="category">
+    <option value="">Every category</option>
     {% for c in categories %}
       <option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c|capitalize }}</option>
     {% endfor %}
   </select>
-  <button type="submit">Search</button>
+  <button type="submit">Find gear</button>
 </form>
-
 {% if products %}
 <div class="grid">
   {% for p in products %}
   <article class="card">
-    <h3><a href="{{ url_for('catalog.detail', product_id=p['id']) }}">{{ p['name'] }}</a></h3>
-    <p class="muted">{{ p['category']|capitalize }}</p>
-    <p class="price">{{ p['price_cents']|money }}</p>
-    <a class="button" href="{{ url_for('catalog.detail', product_id=p['id']) }}">View</a>
+    <a href="{{ url_for('catalog.detail', product_id=p['id']) }}" aria-label="View {{ p['name'] }}">
+      <div class="product-art product-art--{{ p['category']|lower|replace(' ', '-') }}" aria-hidden="true">
+        <span class="product-art-label">{{ p['category']|capitalize }}</span>
+      </div>
+    </a>
+    <div class="card-body">
+      <p class="card-meta">{{ p['category']|capitalize }}</p>
+      <h3><a href="{{ url_for('catalog.detail', product_id=p['id']) }}">{{ p['name'] }}</a></h3>
+      <div class="card-bottom">
+        <p class="price">{{ p['price_cents']|money }}</p>
+        <a class="card-link" href="{{ url_for('catalog.detail', product_id=p['id']) }}">Discover <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
   </article>
   {% endfor %}
 </div>
 {% else %}
-<p>No products match{% if q %} “{{ q }}”{% endif %}. <a href="{{ url_for('catalog.index') }}">Clear filters</a></p>
+<div class="empty-state">
+  <h2>Nothing on this shelf just yet.</h2>
+  <p>No products match{% if q %} “{{ q }}”{% endif %}{% if category %} in {{ category|capitalize }}{% endif %}. <a href="{{ url_for('catalog.index') }}">Clear your filters</a> and try another search.</p>
+</div>
 {% endif %}
+</section>
 {% endblock %}

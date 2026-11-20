@@ -19,7 +19,7 @@ import time
 
 from flask import (Blueprint, current_app, flash, redirect, render_template, request,
                    session, url_for)
-from werkzeug.security import generate_password_hash
+from identity.password_hash import generate_password_hash
 
 from db import get_db
 from identity import mfa, passwords, recovery, sessions

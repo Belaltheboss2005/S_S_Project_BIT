@@ -257,7 +257,7 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 10 | Account pre-hijacking via Google | Unconfirmed squatters' password, passkeys and sessions are discarded | `identity/google_login.py` | `test_google.py` §6 |
 | 11 | Broken access control *(partial)* | `login_required`, `admin_required`, 404 for another user's order, admin cannot change own role | `identity/auth.py`, `commerce/orders.py`, `administration/admin.py` | `smoke_test.py` |
 | 12 | Price / quantity tampering | Prices from DB, qty 1–99, stock/credit rechecked in transaction | `cart/cart.py`, `commerce/orders.py` | `smoke_test.py` |
-| 13 | Weak credential storage | Salted scrypt (Werkzeug) | `identity/auth.py` | `smoke_test.py` |
+| 13 | Weak credential storage | Salted Werkzeug hash: scrypt when available, PBKDF2-SHA256 fallback when Python lacks scrypt | `identity/password_hash.py` | `smoke_test.py` |
 | 14 | Hard-coded secrets *(partial)* | Secrets from env / git-ignored `.env`, never logged | `config.py`, `services/mailer.py` | `test_mailer.py`; scan still to do (section 7) |
 | 15 | Error information leakage | Debug off, generic 400/403/404/413/500, identical 404 for “missing”/“not yours” | `app.py` | `smoke_test.py` |
 | 16 | No audit trail *(partial)* | `security_events` for logins, failures, logouts, MFA/password changes, hijacks, OAuth | `identity/sessions.py` | `test_sessions.py`, `test_mfa.py` |
@@ -268,7 +268,7 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 21 | Password brute force / stuffing / spraying | 5 fails per email and 20 per IP in 15 min, checked before the password; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2 |
 | 22 | Weak / breached passwords | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity | `identity/passwords.py` | `test_m1_hardening.py` §3 |
 | 23 | Account enumeration | Decoy flow for taken emails, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §6 |
-| 24 | Lost second factor / help-desk social engineering | Single-use recovery codes (scrypt-hashed, shown once); reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
+| 24 | Lost second factor / help-desk social engineering | Single-use salted recovery-code hashes, shown once; reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
 | 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
 | 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
 | 27 | Integer overflow on IDs | Bounded `<int:>` converter (1..2⁶³−1) on every route; huge IDs are 404 instead of a 500 crash | `converters.py`, `app.py` | `test_m2_input_validation.py` |

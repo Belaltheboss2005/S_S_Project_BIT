@@ -9,6 +9,7 @@ import time
 
 import helpers
 from helpers import ROOT, Counter, full_login, last_code, make_app
+from identity.password_hash import PASSWORD_HASH_METHOD
 
 t = Counter()
 check = t.check
@@ -221,8 +222,9 @@ codes = re.findall(r"<code>([A-Z0-9]{5}-[A-Z0-9]{5})</code>", r.get_data(as_text
 check("recovery: 10 codes shown once", len(codes) == 10 and len(set(codes)) == 10)
 check("recovery: page is not cached", r.headers.get("Cache-Control") == "no-store")
 stored = [x["code_hash"] for x in raw(app, "SELECT code_hash FROM recovery_codes")]
-check("recovery: stored as salted scrypt hashes, never in clear",
-      len(stored) == 10 and all(h.startswith("scrypt:") for h in stored) and not any(c in "".join(stored) for c in codes))
+expected_hash_prefix = "scrypt:" if PASSWORD_HASH_METHOD == "scrypt" else PASSWORD_HASH_METHOD + "$"
+check("recovery: stored as salted password hashes, never in clear",
+    len(stored) == 10 and all(h.startswith(expected_hash_prefix) for h in stored) and not any(c in "".join(stored) for c in codes))
 check("recovery: codes are not shown again on the account page", codes[0].encode() not in u.get("/account/").data)
 
 
