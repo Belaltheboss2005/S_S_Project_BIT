@@ -6,7 +6,7 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 382 checks across 8 suites, all passing |
+| Tests | 383 checks across 8 suites, all passing |
 | Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
 | Current state | Features + core defences + M1 hardening working; Coverage Matrix, naive demos and reports still to finish |
 
@@ -54,7 +54,7 @@ All M1 items from section 7.2 are implemented and tested (95 new checks). Detail
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy, enumeration are defended; see section 6 |
-| Automated tests | ✅ Done | 382 passing across 8 suites |
+| Automated tests | ✅ Done | 383 passing across 8 suites |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits and PR reviews from every member still needed |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
@@ -422,7 +422,7 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 ```bash
 pip install -r requirements-dev.txt      # once
 python tests/smoke_test.py               # 44  features end to end
-python tests/test_sessions.py            # 38  cookie theft, rotation, timeouts, revocation, legacy-schema migration
+python tests/test_sessions.py            # 39  cookie theft, rotation, timeouts, revocation, legacy-schema migration
 python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
@@ -431,7 +431,7 @@ python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live paylo
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 ```
 
-**382 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**383 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
@@ -459,7 +459,7 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
 - **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
 - **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying startup migrations for `revoked_reason`, `ip`, `travel_alerted`, `recovery_codes` and the `reset` email-code purpose, preserving existing rows.
-- **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 382.
+- **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 383.
 
 ### Mohamed Hesham
 

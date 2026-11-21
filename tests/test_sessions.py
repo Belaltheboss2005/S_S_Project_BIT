@@ -66,6 +66,16 @@ legacy_path = os.path.join(tempfile.mkdtemp(), "legacy.db")
 legacy = sqlite3.connect(legacy_path)
 legacy.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL)")
 legacy.execute("INSERT INTO sessions (token_hash) VALUES ('preserved-session')")
+# email_codes as it was before password reset existed: the CHECK has no 'reset' purpose
+legacy.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)")
+legacy.execute("INSERT INTO users (id, email) VALUES (7, 'old@x.io')")
+legacy.execute("""CREATE TABLE email_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    purpose TEXT NOT NULL CHECK (purpose IN ('login', 'setup')), code_hash TEXT NOT NULL,
+    created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0)""")
+legacy.execute("INSERT INTO email_codes (user_id, purpose, code_hash, created_at, expires_at)"
+               " VALUES (7, 'login', 'kept-code', 1, 2)")
 legacy.commit()
 legacy.close()
 legacy_app = helpers.create_app({"DATABASE": legacy_path, "TESTING": True})
@@ -78,6 +88,19 @@ check("session schema migration preserves existing rows",
       raw(legacy_path, "SELECT token_hash FROM sessions")[0]["token_hash"] == "preserved-session")
 check("legacy schema gets the recovery-code table",
       bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovery_codes'")))
+check("email-code rebuild keeps existing codes",
+      [r["code_hash"] for r in raw(legacy_path, "SELECT code_hash FROM email_codes")] == ["kept-code"])
+try:
+    raw(legacy_path, "INSERT INTO email_codes (user_id, purpose, code_hash, created_at, expires_at)"
+                     " VALUES (7, 'reset', 'h', 1, 2)")
+    reset_ok = True
+except sqlite3.IntegrityError:
+    reset_ok = False
+check("legacy email_codes accepts the 'reset' purpose (forgot password works)", reset_ok)
+with legacy_app.app_context():
+    helpers.dbmod.migrate_auth_schema()  # second run must be a no-op
+check("migration is safe to run again",
+      len(raw(legacy_path, "SELECT 1 FROM email_codes")) == 2)
 
 
 # 1. cookie shape ---------------------------------------------------------------

@@ -31,35 +31,78 @@ def init_db():
     db.commit()
 
 
+# Each missing `sessions` column maps to its complete, constant ALTER statement. Nothing is
+# assembled from strings at runtime, so the SQL-injection scan in test_injection_xss.py holds.
+SESSION_COLUMN_MIGRATIONS = {
+    "revoked_reason": "ALTER TABLE sessions ADD COLUMN revoked_reason TEXT",
+    "ip": "ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
+    "travel_alerted": "ALTER TABLE sessions ADD COLUMN travel_alerted INTEGER NOT NULL DEFAULT 0",
+}
+
+EMAIL_CODES_TABLE = """
+CREATE TABLE email_codes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose    TEXT NOT NULL CHECK (purpose IN ('login', 'setup', 'reset')),
+    code_hash  TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    used       INTEGER NOT NULL DEFAULT 0
+)"""
+
+
+def _table_sql(db, name):
+    row = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone()
+    return row["sql"] if row else None
+
+
 def migrate_auth_schema():
-    """Apply additive session and recovery-code changes to existing databases."""
+    """Bring a database created before the M1 hardening up to date. Safe to run on every start.
+
+    Keeps all existing rows. Runs in one transaction: either every step applies or none does.
+    """
     db = get_db()
-    table = db.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'"
-    ).fetchone()
-    if table is None:
+    if _table_sql(db, "sessions") is None:
         raise RuntimeError("The sessions table is missing; initialize the database first.")
+    if db.in_transaction:
+        db.commit()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
+        for name, statement in SESSION_COLUMN_MIGRATIONS.items():
+            if name not in columns:
+                db.execute(statement)
 
-    columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
-    additions = {
-        "revoked_reason": "TEXT",
-        "ip": "TEXT NOT NULL DEFAULT ''",
-        "travel_alerted": "INTEGER NOT NULL DEFAULT 0",
-    }
-    for name, definition in additions.items():
-        if name not in columns:
-            db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {definition}")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS recovery_codes ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+            "code_hash TEXT NOT NULL, "
+            "created_at INTEGER NOT NULL, "
+            "used_at INTEGER)"
+        )
+        db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id)")
+        if _table_sql(db, "security_events") is not None:
+            db.execute("CREATE INDEX IF NOT EXISTS idx_events_event_ts ON security_events(event, ts)")
 
-    db.execute(
-        "CREATE TABLE IF NOT EXISTS recovery_codes ("
-        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-        "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
-        "code_hash TEXT NOT NULL, "
-        "created_at INTEGER NOT NULL, "
-        "used_at INTEGER)"
-    )
-    db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id)")
-    db.commit()
+        # SQLite cannot change a CHECK constraint in place. If email_codes predates the 'reset'
+        # purpose (password reset), rebuild it with the current definition and copy every row.
+        old = _table_sql(db, "email_codes")
+        if old is None:
+            db.execute(EMAIL_CODES_TABLE)
+        elif "'reset'" not in old:
+            db.execute("ALTER TABLE email_codes RENAME TO email_codes_old")
+            db.execute(EMAIL_CODES_TABLE)
+            db.execute(
+                "INSERT INTO email_codes (id, user_id, purpose, code_hash, created_at, expires_at, attempts, used)"
+                " SELECT id, user_id, purpose, code_hash, created_at, expires_at, attempts, used FROM email_codes_old")
+            db.execute("DROP TABLE email_codes_old")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_email_codes_user ON email_codes(user_id, purpose)")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def seed(db):
