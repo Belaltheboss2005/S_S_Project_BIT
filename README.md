@@ -6,7 +6,7 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 383 checks across 8 suites, all passing |
+| Tests | 434 checks across 9 suites, all passing |
 | Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
 | Current state | Features + core defences + M1 hardening working; Coverage Matrix, naive demos and reports still to finish |
 
@@ -54,7 +54,7 @@ All M1 items from section 7.2 are implemented and tested (95 new checks). Detail
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy, enumeration are defended; see section 6 |
-| Automated tests | ✅ Done | 383 passing across 8 suites |
+| Automated tests | ✅ Done | 434 passing across 9 suites (the `db.py:51` scan failure is fixed: the migration uses constant ALTER statements) |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits and PR reviews from every member still needed |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
@@ -161,14 +161,16 @@ A normal Gmail account sends ~500 messages/day. The password is never logged. If
 
 1. Create a project at <https://console.cloud.google.com/> named `SecureShop`.
 2. Configure the OAuth consent screen: External, app name `SecureShop`, support email, default scopes. Leave it in **Testing** and add every teammate's Gmail as a Test user.
-3. Create an OAuth client (Web application) with exactly this redirect URI:
+3. Create an OAuth client (Web application) and register the callback URI(s) you intend to use:
 
    ```text
    http://localhost:5000/auth/google/callback
+   https://localhost:5000/auth/google/callback
    ```
 
-4. Copy the Client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-5. Restart `python app.py`.
+   Registering both is okay, but the app uses only the one set in `GOOGLE_REDIRECT_URI`; it must match the running protocol exactly.
+4. Copy the Client ID and secret into `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. For HTTP, keep the default `http://localhost:5000/auth/google/callback` and run `python app.py`.
+5. To test HTTPS locally, set `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `SESSION_COOKIE_SECURE=1`, and `WEBAUTHN_ORIGIN=https://localhost:5000`, then run `python app.py --https`. The local HTTPS certificate is self-signed, so the browser will show a certificate warning.
 
 `redirect_uri_mismatch` means the registered URI differs from `GOOGLE_REDIRECT_URI`. `access_denied` usually means the Gmail is not on the Test users list.
 
@@ -293,7 +295,7 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 10 | Account pre-hijacking via Google | Unconfirmed squatters' password, passkeys and sessions are discarded | `identity/google_login.py` | `test_google.py` §6 |
 | 11 | Broken access control *(partial)* | `login_required`, `admin_required`, 404 for another user's order, admin cannot change own role | `identity/auth.py`, `commerce/orders.py`, `administration/admin.py` | `smoke_test.py` |
 | 12 | Price / quantity tampering | Prices from DB, qty 1–99, stock/credit rechecked in transaction | `cart/cart.py`, `commerce/orders.py` | `smoke_test.py` |
-| 13 | Weak credential storage | Salted scrypt (Werkzeug) | `identity/auth.py` | `smoke_test.py` |
+| 13 | Weak credential storage | Salted Werkzeug hash: scrypt when available, PBKDF2-SHA256 fallback when Python lacks scrypt | `identity/password_hash.py` | `smoke_test.py` |
 | 14 | Hard-coded secrets *(partial)* | Secrets from env / git-ignored `.env`, never logged | `config.py`, `services/mailer.py` | `test_mailer.py`; scan still to do (section 7) |
 | 15 | Error information leakage | Debug off, generic 400/403/404/413/500, identical 404 for “missing”/“not yours” | `app.py` | `smoke_test.py` |
 | 16 | No audit trail *(partial)* | `security_events` for logins, failures, logouts, MFA/password changes, hijacks, OAuth | `identity/sessions.py` | `test_sessions.py`, `test_mfa.py` |
@@ -304,9 +306,12 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 21 | Password brute force / stuffing / spraying | 5 fails per email and 20 per IP in 15 min, checked before the password; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2 |
 | 22 | Weak / breached passwords | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity | `identity/passwords.py` | `test_m1_hardening.py` §3 |
 | 23 | Account enumeration | Decoy flow for taken emails, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §6 |
-| 24 | Lost second factor / help-desk social engineering | Single-use recovery codes (scrypt-hashed, shown once); reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
+| 24 | Lost second factor / help-desk social engineering | Single-use salted recovery-code hashes, shown once; reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
 | 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
 | 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
+| 27 | Integer overflow on IDs | Bounded `<int:>` converter (1..2⁶³−1) on every route; huge IDs are 404 instead of a 500 crash | `converters.py`, `app.py` | `test_m2_input_validation.py` |
+| 28 | Quantity / input bounds | ASCII-digit whitelist, qty 1–99, search 100 / category 50 / coupon 40 chars, email ≤254 never truncated, withdrawn products dropped | `cart/cart.py`, `catalog/catalog.py`, `identity/auth.py` | `test_m2_input_validation.py` |
+| 29 | Command injection / path traversal / SSRF / deserialization | N/A by construction, proven by AST scans: no shell or eval calls, no request-derived file paths, fixed https hosts only, no pickle/yaml; signed-JSON session | whole secure app | `test_m2_input_validation.py`; `docs/M2_security_notes.md` |
 
 ---
 
@@ -348,13 +353,17 @@ Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_s
 
 ### 7.3 M2 — catalogue, cart, injection and input validation
 
-- [ ] Document **command injection / path traversal** as N/A for the secure app (no shell calls, no user-chosen file paths) and add a code-scan test.
-- [ ] Document **SSRF** as N/A (only fixed Google endpoints are contacted) and add a test that no endpoint fetches a user-supplied URL.
-- [ ] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
-- [ ] Email-truncation test from the labs (255-character address must be rejected, not silently truncated) — code already caps at 254.
-- [ ] Document buffer overflow / off-by-one as N/A (memory-safe language) with the bounds tests above as evidence.
-- [ ] Insecure-deserialization code-scan test (no `pickle`/`yaml` of user input; Flask session is signed JSON).
-- [ ] Log4Shell N/A note (no Java/JNDI; logging never evaluates user input).
+Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests: `tests/test_m2_input_validation.py`.
+
+- [x] **Command injection / path traversal** documented as N/A, with AST code-scan tests and live traversal requests.
+- [x] **SSRF** documented as N/A (only Google and HIBP fixed https hosts); scan proves no outbound URL comes from the request.
+- [x] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
+- [x] Email-truncation test from the labs: 255-character address rejected, not silently truncated.
+- [x] Buffer overflow / off-by-one documented as N/A, with edge tests as evidence.
+- [x] Insecure-deserialization scan (no `pickle`/`yaml`); forged and tampered session cookies ignored.
+- [x] Log4Shell N/A note.
+- [x] **Found and fixed:** IDs above 2⁶³−1 crashed every `<int:>` route with a 500 (`converters.py`); `cart.update` accepted withdrawn products; `int()` accepted Unicode digits as quantities.
+- [x] Naive-vs-defended demos with saved evidence: transcripts + screenshots in `evidence/m2/` (command injection, path traversal, SSRF, quantity/price tampering, integer overflow before/after the fix).
 
 ### 7.4 M3 — commerce, admin, logging and business logic
 
@@ -429,9 +438,10 @@ python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone
 python tests/test_google.py              # 37  state/nonce/PKCE, linking, pre-hijack
 python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live payloads + CSP
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
+python tests/test_m2_input_validation.py # 51  cmd injection, traversal, SSRF, deserialization scans; bounds
 ```
 
-**383 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**434 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
@@ -453,9 +463,13 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 
 ### Belal
 
+- **Application and baseline defenses:** protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
+
+- **Google OAuth callback troubleshooting:** confirmed that Google may have both HTTP and HTTPS callback URLs registered, but each app run sends only its configured `GOOGLE_REDIRECT_URI`; the scheme, host, port, and path must match. Documented HTTP and local HTTPS startup settings. The app binds explicitly to `127.0.0.1` while users access it as `localhost`.
+- **Verification and test isolation:** checked that both local protocol profiles serve the callback and that Google sign-in starts with the configured redirect URI. Updated `tests/test_google.py` to specify its expected callback instead of inheriting a developer's `.env`; all 37 Google OAuth checks pass.
+
 ### John
 
-- **Application and baseline defenses:** built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo, and protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
 - **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
 - **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
 - **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying startup migrations for `revoked_reason`, `ip`, `travel_alerted`, `recovery_codes` and the `reset` email-code purpose, preserving existing rows.
@@ -465,6 +479,22 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 
 ### Mohamed Ashraf
 
+- **Application and baseline defenses:**
+Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo.
+
+- **Analysis summary:** the latest commit contained 22 changed files across three areas: a storefront redesign, Python-compatible password hashing, and repository design guidance. The most important finding was that password recovery and account code assumed scrypt was always available; the implementation now selects scrypt when supported and PBKDF2-SHA256 when it is not.
+- **Storefront refresh:** replaced the basic catalogue view with a more structured shop hero, search and category filters, accessible product cards, category artwork, improved empty states, and an expanded product-detail layout. Updated the shared header/footer and added responsive CSS for mobile, tablet, and desktop.
+- **Password compatibility:** added `identity/password_hash.py` as the shared hashing wrapper. The app now uses scrypt when `hashlib.scrypt` is available and falls back to salted PBKDF2-SHA256 with 600,000 iterations. All password, MFA, recovery, reset, account, Google-login, and database seed paths use the wrapper.
+- **Server improvements:** added `--port` support to `app.py`, allowing the development server port to be overridden while keeping port 5000 as the default.
+- **Tests and security documentation:** updated `test_m1_hardening.py` to verify recovery-code hashes for both supported algorithms and clarified the scrypt/PBKDF2 fallback in `README.md` and `docs/M1_security_notes.md`.
+- **UI development guidance:** added `AGENTS.md`, the DMCTN Cursor Taste Gate, and brand, redesign, and taste skill documents. These files require design-read, responsive, accessibility, and anti-generic-AI checks before frontend implementation.
+- **Documentation cleanup:** converted the non-English instructional prose in the Cursor rule, prompt example, and UI skill documents to English while preserving technical names, routes, and commands.
+
 ### Omar Ahmed
 
 ### Omar Gaafar
+
+- **M2 input validation:** added `tests/test_m2_input_validation.py` (51 checks): AST scans proving no command injection, path traversal, SSRF or insecure deserialization paths, plus live bounds tests for IDs, quantities, search text, email length and coupon codes.
+- **Fixes:** bounded `<int:>` URL converter so oversized IDs return 404 instead of crashing with `OverflowError` (`converters.py`); strict ASCII quantity parsing and withdrawn-product handling in `cart/cart.py`.
+- **Docs:** `docs/M2_security_notes.md` with matrix rows, N/A justifications, findings and demo steps.
+- **Evidence:** `evidence/m2/` holds naive-vs-defended request/response transcripts and screenshots for every M2 demo, reproducible with `evidence/m2/capture.py`.

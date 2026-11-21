@@ -1,0 +1,14 @@
+# SSRF - SECURE (attack fails)
+# No endpoint fetches a visitor-supplied URL; only fixed https hosts (Google, HIBP) are contacted.
+
+---- REQUEST ----
+GET http://localhost:5003/fetch?url=http%3A%2F%2F127.0.0.1%3A5001%2Fdebug
+
+---- RESPONSE ----
+HTTP 404 NOT FOUND
+Content-Type: text/html; charset=utf-8
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+X-Frame-Options: DENY
+
+---- BODY (text) ----
+Error 404 · SecureShop SecureShop ☰ Shop Newsletter Cart (0) Log in Register 404 We could not find that page. Return to the shop SecureShop · CET431 course project

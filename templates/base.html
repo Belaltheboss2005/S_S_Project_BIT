@@ -9,13 +9,11 @@
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="{{ url_for('catalog.index') }}">SecureShop</a>
-  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Toggle menu">
-  <label for="nav-toggle" class="nav-burger">☰</label>
+  <a class="brand" href="{{ url_for('catalog.index') }}"><span class="brand-mark" aria-hidden="true"></span>SecureShop</a>
   <nav class="nav">
     <a href="{{ url_for('catalog.index') }}">Shop</a>
     <a href="{{ url_for('marketing.newsletter') }}">Newsletter</a>
-    <a href="{{ url_for('cart.view') }}">Cart ({{ cart_count }})</a>
+    <a class="nav-cart" href="{{ url_for('cart.view') }}">Cart <span class="cart-count">{{ cart_count }}</span></a>
     {% if g.user %}
       <a href="{{ url_for('orders.history') }}">Orders</a>
       <a href="{{ url_for('account.profile') }}">Account</a>
@@ -40,6 +38,6 @@
   {% block content %}{% endblock %}
 </main>
 
-<footer class="site-footer">SecureShop · CET431 course project</footer>
+<footer class="site-footer"><strong>SecureShop</strong><span>Considered gear for the everyday desk · CET431 course project</span></footer>
 </body>
 </html>

@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 
 import requests
 from flask import Blueprint, current_app, flash, redirect, request, session, url_for
-from werkzeug.security import generate_password_hash
+from identity.password_hash import generate_password_hash
 
 from identity import sessions
 from identity.auth import finish_login

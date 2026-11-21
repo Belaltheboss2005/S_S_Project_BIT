@@ -1,0 +1,6 @@
+# Server log of the pre-fix app (main @ f3b8477, port 5002) for GET /product/99999999999999999999
+
+127.0.0.1 - - [20/Nov/2026 16:18:34] "GET /product/99999999999999999999 HTTP/1.1" 500 -
+[2026-11-20 16:19:49,721] ERROR in app: Exception on /product/99999999999999999999 [GET]
+OverflowError: Python int too large to convert to SQLite INTEGER
+127.0.0.1 - - [20/Nov/2026 16:19:49] "GET /product/99999999999999999999 HTTP/1.1" 500 -

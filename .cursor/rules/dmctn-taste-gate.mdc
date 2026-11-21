@@ -1,0 +1,143 @@
+---
+description: DMCTN Taste Gate R2 — Design Director flow before writing UI code
+alwaysApply: false
+---
+
+# DMCTN Taste Gate R2
+
+Apply this rule when the task involves **UI, frontend, web, app, dashboard, landing, devtool, docs, or agent workspace** work.
+
+**Do not code immediately.** Return the complete block below before editing a file.
+
+---
+
+## 1. DESIGN READ
+
+```text
+DESIGN_READ:
+- Product type: (SaaS / devtool / admin dashboard / docs / agent UI / app shell / marketing / redesign)
+- Target user: (dev / PM / ops / end user — be specific)
+- User intent: (what should the user accomplish on this screen?)
+- Primary action: (the one action that should stand out)
+- Content hierarchy: (priority order of the content)
+- Technical constraints: (stack, existing design system, accessibility, performance, route/API stability)
+```
+
+A summary line is required:
+
+> This brief describes a `<product type>` for `<user>` with the intent `<intent>`, leaning toward `<style/system>`.
+
+---
+
+## 2. TASTE DIRECTION
+
+```text
+TASTE_DIRECTION:
+- Developer preset: (choose one from skills/taste-skill — Developer Preset Pack)
+- Visual density: (1-10)
+- Motion level: (1-10)
+- Color direction: (neutral / brand-tinted / high-contrast dev / monochrome)
+- Typography direction: (editorial sans / geometric / mono-accent — do not default to Inter)
+- Component direction: (flat / bordered / elevated minimal — do not use glass across the page)
+DIALS:
+- DESIGN_VARIANCE: (1-10)
+- MOTION_INTENSITY: (1-10)
+- VISUAL_DENSITY: (1-10)
+```
+
+---
+
+## 3. UI PLAN
+
+```text
+UI_PLAN:
+- Layout structure: (grid, sidebar + main, split, bento — explain why)
+- Component list: (navbar, hero, cards, table, form, …)
+- Responsive plan: (mobile-first; breakpoints 360 / 768 / 1280)
+- Accessibility plan: (focus, contrast, headings, labels, reduced-motion)
+- State plan: (loading / empty / error / success for each primary region)
+- Edge cases: (no data, long text, overflow, keyboard-only)
+```
+
+---
+
+## 4. PRE-FLIGHT CHECK LITE
+
+Answer **YES/NO** for every item:
+
+```text
+PRE_FLIGHT_LITE:
+1. Brief understood? YES/NO
+2. Page type identified? YES/NO
+3. Main user action clear? YES/NO
+4. Visual direction selected? YES/NO
+5. Anti-slop risks identified? YES/NO
+6. Responsive plan ready? YES/NO
+7. Accessibility risks checked? YES/NO
+8. Component states considered? YES/NO
+9. Copy tone selected? YES/NO
+10. Verdict: PASS_TO_CODE / NEEDS_MORE_BRIEF
+```
+
+Only `PASS_TO_CODE` permits UI edits.
+
+---
+
+## 5. ANTI-SLOP CHECK
+
+FAIL if the plan uses any of the following without a clear reason:
+
+- default purple/cyan AI gradient
+- meaningless glassmorphism
+- three generic horizontal feature cards
+- unjustified glowing CTA
+- generic SaaS hero (centered headline + 2 CTA + floating mockup)
+- mixed emoji/icons
+- meaningless looping animation
+- generic stock copy (“revolutionary”, “seamless”, “elevate”)
+- Inter, slate, and rounded cards by default when unjustified
+
+```text
+ANTI_SLOP_RISKS: (list risks and how to avoid them)
+```
+
+---
+
+## 6. SELF REVIEW (before finalizing the design or opening a PR)
+
+```text
+SELF_REVIEW:
+- Brief alignment: PASS/FAIL
+- Visual hierarchy: PASS/FAIL
+- Originality: PASS/FAIL
+- Accessibility: PASS/FAIL
+- Mobile: PASS/FAIL
+- Component quality: PASS/FAIL
+- Verdict: PASS_TO_CODE / NEEDS_POLISH / NEEDS_REDESIGN
+```
+
+After implementation, use `skills/ui-review-skill/SKILL.md` for the **Design QA Score** when needed.
+
+---
+
+## Design system (quick guidance)
+
+If the brief matches an established system, **use that package** rather than inventing CSS:
+
+- Enterprise / Microsoft → Fluent UI
+- Material-flavored → Material 3
+- Shopify admin → Polaris
+- GitHub/devtool → Primer
+- Trust/public → GOV.UK / USWDS
+- Indie SaaS → Tailwind + owned components (customize shadcn when needed; do not use defaults)
+
+**Use one design system per project.**
+
+---
+
+## DMCTN principles
+
+- Local-only mindset; do not read secrets or tokens
+- Mobile-first; keep dashboards restrained
+- Every change needs PASS/FAIL criteria
+- References: `skills/taste-skill/SKILL.md`, `skills/component-taste/SKILL.md`

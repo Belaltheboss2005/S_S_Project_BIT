@@ -9,7 +9,11 @@ from helpers import Counter, full_login, make_app
 
 t = Counter()
 check = t.check
-CFG = {"GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com", "GOOGLE_CLIENT_SECRET": "s3cret"}
+CFG = {
+    "GOOGLE_CLIENT_ID": "test-client-id.apps.googleusercontent.com",
+    "GOOGLE_CLIENT_SECRET": "s3cret",
+    "GOOGLE_REDIRECT_URI": "http://localhost:5000/auth/google/callback",
+}
 
 
 def row(app, sql, args=()):
