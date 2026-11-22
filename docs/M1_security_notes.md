@@ -4,7 +4,7 @@ Owner: M1. This file records the design of the M1 defences, the randomness and k
 and the deployment profile. Use it as the source for the M1 rows of the Security Coverage Matrix
 and the identity chapter of the Security Design Report.
 
-Evidence for every claim below is in `tests/test_m1_hardening.py` (95 checks), plus the older
+Evidence for every claim below is in `tests/test_m1_hardening.py` (109 checks), plus the older
 suites listed in the README.
 
 ---
@@ -146,3 +146,21 @@ first, and accept the browser warning once.
 - Naive-vs-defended demos for each row above (attack shown on port 5001, failing on 5000), with
   saved requests and responses as evidence.
 - Matrix rows: copy section 1 into the team's Security Coverage Matrix.
+
+## 8. Logic bugs found in review and fixed
+
+Each one was reproduced against the code first, then fixed, and is now a regression test in
+`tests/test_m1_hardening.py` section 9.
+
+| # | Bug | Effect | Fix |
+|---|---|---|---|
+| L1 | The per-email failure counter never restarted after a correct password | 4 typos, a successful login, then 1 more typo locked the real user out for 15 minutes | Failures only count after the last `login_password_ok` event for that email (`identity/throttle.py`). The per-IP counter deliberately does **not** reset, so a sprayer cannot clear it by logging in to its own account. |
+| L2 | Login silently truncated input to 128/254 characters | `<real 128-char password>WRONG` was accepted as the password | Over-long input is now a failed attempt; the hash still runs on a bounded slice so timing stays uniform (`identity/auth.py`) |
+| L3 | The registration decoy masked the *owner's* email and showed `***` when the owner was disabled | Registering an address revealed whether it belonged to a disabled account | The decoy masks the address the visitor typed (`identity/mfa.py`) |
+| L4 | A half-finished login (password typed, second factor pending) survived a password change or reset | Whoever typed the OLD password could still finish logging in with the second factor | The pending state stores a stamp of the password hash; any change voids it (`auth.password_stamp`, `mfa.actor`) |
+| L5 | A stale or missing CSRF token gave only "That request could not be understood" | Users with a page open across a restart or login could not tell what to do | Clear messages: "This form has expired…" or "This request came from another website…"; still HTTP 400; JSON callers get JSON (`identity/csrf.py`) |
+| T1 | `tests/helpers.make_app` let a developer's HTTPS profile from `.env` leak into tests | With `SESSION_COOKIE_SECURE=1` in `.env`, `test_sessions` and `test_passkeys` crashed and two production checks failed | The helper pins every deployment-dependent setting to plain development values; production tests pass them explicitly |
+
+Checked and **not** a bug: CSRF Origin checks behind an HTTPS reverse proxy. Werkzeug's
+`ProxyFix` trusts `X-Forwarded-Proto` by default, so `request.host_url` is `https://` and
+same-site posts pass.

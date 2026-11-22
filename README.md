@@ -6,7 +6,7 @@
 |---|---|
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | 434 checks across 9 suites, all passing |
+| Tests | 448 checks across 9 suites, all passing |
 | Branch | `feat/m1-hardening` — security hardening, tests, and documentation; not yet merged |
 | Current state | Features + core defences + M1 hardening working; Coverage Matrix, naive demos and reports still to finish |
 
@@ -14,7 +14,7 @@
 
 ### Recent changes — M1 hardening (branch `feat/m1-hardening`)
 
-All M1 items from section 7.2 are implemented and tested (95 new checks). Details, trade-offs and the crypto review are in **[`docs/M1_security_notes.md`](docs/M1_security_notes.md)**.
+All M1 items from section 7.2 are implemented and tested (109 checks, including logic-bug regressions). Details, trade-offs and the crypto review are in **[`docs/M1_security_notes.md`](docs/M1_security_notes.md)**.
 
 | Change | What users and testers will notice |
 |---|---|
@@ -54,7 +54,7 @@ All M1 items from section 7.2 are implemented and tested (95 new checks). Detail
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy, enumeration are defended; see section 6 |
-| Automated tests | ✅ Done | 434 passing across 9 suites (the `db.py:51` scan failure is fixed: the migration uses constant ALTER statements) |
+| Automated tests | ✅ Done | 448 passing across 9 suites (the `db.py:51` scan failure is fixed: the migration uses constant ALTER statements) |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | 🟡 In progress | Repository and `feat/m1-hardening` branch exist; meaningful commits and PR reviews from every member still needed |
 | Security Coverage Matrix | ❌ Not done | Sections 5–6 are the seed data; the matrix document still has to be written |
@@ -432,7 +432,7 @@ Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests:
 pip install -r requirements-dev.txt      # once
 python tests/smoke_test.py               # 44  features end to end
 python tests/test_sessions.py            # 39  cookie theft, rotation, timeouts, revocation, legacy-schema migration
-python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
+python tests/test_m1_hardening.py        # 109 CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS, logic-bug regressions
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
 python tests/test_google.py              # 37  state/nonce/PKCE, linking, pre-hijack
@@ -441,7 +441,7 @@ python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 python tests/test_m2_input_validation.py # 51  cmd injection, traversal, SSRF, deserialization scans; bounds
 ```
 
-**434 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
+**448 checks total.** No server needed; suites use the Flask test client and a temporary DB. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
 One manual check is still required: `flask --app app send-test-mail you@example.com` with your real App Password. The passkey flow was also exercised in Chromium with a virtual authenticator, and CSP blocked an injected inline script.
 
