@@ -8,4 +8,5 @@
   <div class="card"><h3>Coupons</h3><p class="muted">Create and disable</p><a class="button" href="{{ url_for('admin.coupons') }}">Manage</a></div>
   <div class="card"><h3>Orders</h3><p class="price">{{ stats.orders }}</p></div>
 </div>
+<p><a class="button" href="{{ url_for('admin.security_log') }}">View security log</a></p>
 {% endblock %}

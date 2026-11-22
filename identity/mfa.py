@@ -2,7 +2,7 @@
 Owner: Member 1 (flow + email codes). Passkey endpoints live in passkeys.py (Member 3).
 
 Login is two steps:
-  1. Password correct  -> session["pending"] = {uid, ts}. NOT logged in; only /mfa/* pages work.
+  1. Password correct  -> a short-lived, database-backed challenge. NOT logged in; only /mfa/* pages work.
   2. Second factor ok  -> auth.finish_login() creates the real server-side session.
 
 First-time users (mfa_method is NULL) must choose a method. Because anyone who knows only the
@@ -19,7 +19,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect,
 from identity.password_hash import check_password_hash
 
 from services import mailer
-from identity import recovery, sessions
+from identity import challenges, recovery, sessions
 from identity.auth import finish_login, login_required
 from db import get_db
 
@@ -46,28 +46,22 @@ def actor():
     Returns (user, kind): kind 'login' = password OK but second factor outstanding,
     kind 'switch' = a fully logged-in user (re-entered password) changing method.
     """
-    pending = session.get("pending")
-    if _fresh(pending):
-        user = _active_user(pending.get("uid"))
+    pending = challenges.current("login")
+    if pending is not None:
+        user = _active_user(pending["user_id"])
         if user is not None:
             return user, "login"
-    elif pending is not None:
-        session.pop("pending", None)  # expired
-    switch = session.get("mfa_switch")
-    if _fresh(switch) and g.user is not None and g.user["id"] == switch.get("uid"):
+        challenges.delete("login")
+    switch = challenges.current("switch")
+    if (switch is not None and g.user is not None
+            and g.user["id"] == switch["user_id"]
+            and g.auth_session["id"] == switch["session_id"]):
         return g.user, "switch"
     return None, None
 
 
-def entry_key(kind):
-    return "pending" if kind == "login" else "mfa_switch"
-
-
 def update_entry(kind, **changes):
-    key = entry_key(kind)
-    data = dict(session.get(key, {}))
-    data.update(changes)
-    session[key] = data  # reassign so Flask notices the change
+    challenges.update(kind, **changes)
 
 
 def mask_email(email):
@@ -230,6 +224,10 @@ def send_login_code(user):
 # --------------------------------------------------------------------------- finishing
 def complete_login(user, method):
     """Second factor passed: create the real session. Returns the URL to go to next."""
+    pending = challenges.current("login")
+    if pending is not None and pending["provider"] == "google":
+        method = method.replace("password+", "google+", 1)
+    challenges.delete("login")
     finish_login(user, method)
     return url_for("catalog.index")
 
@@ -250,7 +248,7 @@ def finalize_setup(user, kind, method):
             flash("Tip: create recovery codes on your Account page, so you can still sign in if you "
                   "lose your passkey or email access.", "info")
         return nxt
-    session.pop("mfa_switch", None)
+    challenges.delete("switch")
     # Changing a security factor ends every other login.
     sessions.revoke_all_for_user(user["id"], except_id=g.auth_session["id"], reason="mfa_change")
     flash(f"Two-step verification is now: {method}. Your other devices were signed out.", "success")
@@ -264,7 +262,7 @@ def setup_context():
         abort(403)
     if kind == "login" and user["mfa_method"] is not None:
         abort(403)  # password alone must never let you enrol a different factor
-    return user, kind, session.get(entry_key(kind), {})
+    return user, kind, challenges.current(kind) or {}
 
 
 def can_register_passkey():
@@ -272,11 +270,11 @@ def can_register_passkey():
     user, kind = actor()
     if user is None:
         return None, None
-    entry = session.get(entry_key(kind), {})
-    if entry.get("method") != "passkey":
+    entry = challenges.current(kind)
+    if entry is None or entry["method"] != "passkey":
         return None, None
     if kind == "login":
-        if user["mfa_method"] is not None or not entry.get("email_ok"):
+        if user["mfa_method"] is not None or not entry["email_ok"]:
             return None, None
     return user, kind
 
@@ -306,7 +304,7 @@ def verify_email():
         abort(403)
     if locked_out(user["id"]):
         flash("Too many failed attempts. Please try again in 15 minutes.", "error")
-        session.pop("pending", None)
+        challenges.delete("login")
         return redirect(url_for("auth.login"))
     if check_code(user["id"], "login", request.form.get("code", "")):
         return redirect(complete_login(user, "password+email"))
@@ -323,7 +321,7 @@ def verify_recovery():
         abort(403)
     if locked_out(user["id"]):
         flash("Too many failed attempts. Please try again in 15 minutes.", "error")
-        session.pop("pending", None)
+        challenges.delete("login")
         return redirect(url_for("auth.login"))
     if recovery.consume(user["id"], request.form.get("recovery_code", "")):
         left = recovery.remaining(user["id"])
@@ -385,13 +383,13 @@ def setup_confirm():
     if d is not None and actor()[0] is None:
         return _decoy_page(d)
     user, kind, entry = setup_context()
-    method = entry.get("method")
+    method = entry["method"] if entry else None
     if method not in METHODS:
         return redirect(url_for("mfa.gate"))
     if request.method == "POST":
         if locked_out(user["id"]):
             flash("Too many failed attempts. Please try again in 15 minutes.", "error")
-            session.pop(entry_key(kind), None)
+            challenges.delete(kind)
             return redirect(url_for("auth.login"))
         if request.form.get("resend"):
             report_issue(issue_code(user, "setup"), "A new code was sent.")
@@ -430,5 +428,6 @@ def switch():
     if method == g.user["mfa_method"] and method == "email":
         flash("Email codes are already your two-step method.", "info")
         return redirect(url_for("account.profile"))
-    session["mfa_switch"] = {"uid": g.user["id"], "ts": _now()}
+    challenges.create(
+        g.user["id"], "switch", session_id=g.auth_session["id"])
     return redirect(begin_setup(g.user, "switch", method))

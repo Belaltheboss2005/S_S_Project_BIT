@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Admin · Security log{% endblock %}
+{% block content %}
+<p class="eyebrow">Admin / Audit</p>
+<h1>Security log</h1>
+<p class="muted">Recent authentication events and administrative changes. Showing up to 500 records.</p>
+
+{% if alerts %}
+<section class="audit-alert" aria-labelledby="audit-alert-title" role="status">
+  <h2 id="audit-alert-title">Repeated failed sign-ins</h2>
+  <p>More than five failed sign-ins from these IP addresses were recorded in the last five minutes:</p>
+  <ul>
+    {% for alert in alerts %}
+    <li><code>{{ alert['ip'] or 'unknown IP' }}</code> — {{ alert['attempts'] }} attempts</li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="audit-clear" role="status">No IP has exceeded the failed sign-in alert threshold in the last five minutes.</p>
+{% endif %}
+
+{% if checkout_alerts %}
+<section class="audit-alert" aria-labelledby="checkout-alert-title" role="status">
+  <h2 id="checkout-alert-title">Checkout bursts</h2>
+  <p>Unusually frequent checkout attempts were detected from these IP addresses in the last five minutes:</p>
+  <ul>
+    {% for alert in checkout_alerts %}
+    <li><code>{{ alert['ip'] or 'unknown IP' }}</code> — {{ alert['bursts'] }} flagged burst(s);
+      reason: {{ alert['reasons'] or 'unspecified' }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="audit-clear" role="status">No checkout burst alerts in the last five minutes.</p>
+{% endif %}
+
+<form method="get" class="audit-filter">
+  <label for="event-filter">Event type
+    <select id="event-filter" name="event">
+      <option value="">All event types</option>
+      {% for event_type in event_types %}
+      <option value="{{ event_type }}" {% if event_type == selected_event %}selected{% endif %}>{{ event_type }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Filter log</button>
+  {% if selected_event %}<a href="{{ url_for('admin.security_log') }}">Clear filter</a>{% endif %}
+</form>
+
+{% if events %}
+<div class="table-wrap audit-table-wrap"
+     role="region"
+     aria-label="Security event results; scroll horizontally to view all columns"
+     tabindex="0">
+  <table class="audit-table">
+    <caption class="sr-only">Security and administrative audit events, newest first</caption>
+    <thead>
+      <tr>
+        <th scope="col">Time (UTC)</th>
+        <th scope="col">User</th>
+        <th scope="col">Event</th>
+        <th scope="col">Target / change</th>
+        <th scope="col">IP address</th>
+        <th scope="col">Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for event in events %}
+      <tr{% if (event['event'] in ('login_failed', 'login_throttled') and event['ip'] in alert_ips)
+          or (event['event'] == 'checkout_burst_suspected' and event['ip'] in checkout_alert_ips) %}
+          class="audit-row-alert"{% endif %}>
+        <td>{{ event['ts']|ts }}</td>
+        <td>{{ event['actor'] }}</td>
+        <td><code>{{ event['event'] }}</code></td>
+        <td>
+          {% if event['object_type'] != 'security' %}
+          <strong>{{ event['object_type'] }}#{{ event['object_id'] }}</strong><br>
+          <span class="audit-detail">before {{ event['before_json'] }}<br>after {{ event['after_json'] }}</span>
+          {% else %}
+          <span class="audit-detail">{{ event['detail'] or '—' }}</span>
+          {% endif %}
+        </td>
+        <td><code>{{ event['ip'] or '—' }}</code></td>
+        <td><span class="audit-result audit-result--{{ event['result'] }}">{{ event['result'] }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted">{{ events|length }} event(s) shown{% if selected_event %} for <code>{{ selected_event }}</code>{% endif %}.</p>
+{% else %}
+<div class="empty-state">
+  <h2>No matching events</h2>
+  <p>There are no records for this event type yet.</p>
+</div>
+{% endif %}
+<p><a href="{{ url_for('admin.dashboard') }}">Back to admin</a></p>
+{% endblock %}

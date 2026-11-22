@@ -25,7 +25,7 @@ def newsletter():
             if existing:
                 flash("This email is already subscribed. Your coupon was issued the first time.", "info")
             else:
-                code = "NEWS-" + secrets.token_hex(4).upper()
+                code = "NEWS-" + secrets.token_hex(16).upper()
                 try:
                     db.execute("INSERT INTO coupons (code, percent, uses_left) VALUES (?, 10, 1)", (code,))
                     db.execute("INSERT INTO newsletter (email, coupon_code) VALUES (?, ?)", (email, code))

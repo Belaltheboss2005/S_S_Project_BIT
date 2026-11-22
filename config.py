@@ -91,6 +91,10 @@ class Config:
     LOGIN_FAIL_WINDOW = 15 * 60          # ... within this window lock that address temporarily
     LOGIN_IP_MAX_FAILS = 20              # wrong passwords from one IP (any account) in the window
     REGISTER_IP_MAX = 10                 # registrations from one IP in the window
+    CHECKOUT_USER_WINDOW = 10            # rapid checkout burst detection window
+    CHECKOUT_USER_MAX_REQUESTS = 5       # per account within CHECKOUT_USER_WINDOW
+    CHECKOUT_IP_WINDOW = 60              # shared-network checkout rate window
+    CHECKOUT_IP_MAX_REQUESTS = 30        # per IP within CHECKOUT_IP_WINDOW
 
     # --- Password policy (see identity/passwords.py) ---
     PASSWORD_MIN_LENGTH = 12             # OWASP ASVS 2.1.1

@@ -7,7 +7,7 @@ The private key never leaves the user's device, so the server stores only the pu
 import hashlib
 import time
 
-from flask import Blueprint, abort, current_app, jsonify, request, session, url_for
+from flask import Blueprint, abort, current_app, jsonify, request, url_for
 from webauthn import (generate_authentication_options, generate_registration_options,
                       options_to_json, verify_authentication_response,
                       verify_registration_response)
@@ -15,7 +15,7 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                       ResidentKeyRequirement, UserVerificationRequirement)
 
-from identity import mfa, sessions
+from identity import challenges, mfa, sessions
 from db import get_db
 
 bp = Blueprint("passkeys", __name__, url_prefix="/mfa/passkey")
@@ -34,16 +34,14 @@ def _error(message, status=400):
     return jsonify(error=message), status
 
 
-def _store_challenge(challenge, purpose):
-    session["wa_challenge"] = {"c": bytes_to_base64url(challenge), "p": purpose, "ts": int(time.time())}
+def _store_challenge(challenge, purpose, kind):
+    return challenges.store_webauthn(kind, bytes_to_base64url(challenge), purpose)
 
 
-def _take_challenge(purpose):
-    """Challenges are single-use: popped whether or not verification succeeds."""
-    data = session.pop("wa_challenge", None)
-    if not data or data.get("p") != purpose or int(time.time()) - data.get("ts", 0) > CHALLENGE_TTL:
-        return None
-    return base64url_to_bytes(data["c"])
+def _take_challenge(purpose, kind):
+    """Challenges are stored server-side and consumed whether or not verification succeeds."""
+    data = challenges.take_webauthn(kind, purpose, CHALLENGE_TTL)
+    return base64url_to_bytes(data) if data else None
 
 
 def _user_handle(user_id):
@@ -72,7 +70,8 @@ def register_options():
             resident_key=ResidentKeyRequirement.DISCOURAGED,
             user_verification=UserVerificationRequirement.REQUIRED),  # PIN/biometric, not just touch
     )
-    _store_challenge(options.challenge, "register")
+    if not _store_challenge(options.challenge, "register", kind):
+        return _error("Registration expired. Please start again.", 400)
     return current_app.response_class(options_to_json(options), mimetype="application/json")
 
 
@@ -80,7 +79,7 @@ def register_options():
 def register_verify():
     _json_only()
     user, kind = mfa.can_register_passkey()
-    challenge = _take_challenge("register")
+    challenge = _take_challenge("register", kind) if user is not None else None
     if user is None or challenge is None:
         return _error("Registration expired. Please start again.", 400)
     cfg = current_app.config
@@ -130,7 +129,8 @@ def auth_options():
         allow_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(r["credential_id"])) for r in rows],
         user_verification=UserVerificationRequirement.REQUIRED,
     )
-    _store_challenge(options.challenge, "auth")
+    if not _store_challenge(options.challenge, "auth", "login"):
+        return _error("Sign-in expired. Please start again.", 400)
     return current_app.response_class(options_to_json(options), mimetype="application/json")
 
 
@@ -138,7 +138,7 @@ def auth_options():
 def auth_verify():
     _json_only()
     user = _login_actor()
-    challenge = _take_challenge("auth")
+    challenge = _take_challenge("auth", "login")
     if user is None or challenge is None:
         return _error("Sign-in expired. Please start again.", 400)
     if mfa.locked_out(user["id"]):

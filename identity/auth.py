@@ -7,7 +7,7 @@ import time
 from flask import (Blueprint, abort, current_app, flash, g, redirect,
                    render_template, request, session, url_for)
 from identity.password_hash import check_password_hash, generate_password_hash
-from identity import csrf, passwords, sessions, throttle
+from identity import challenges, csrf, passwords, sessions, throttle
 from db import get_db
 
 bp = Blueprint("auth", __name__)
@@ -30,8 +30,7 @@ def finish_login(user, method):
     """
     if g.auth_session is not None:  # logging in again: retire the old session
         sessions.revoke(g.auth_session["id"], "relogin")
-    session.pop("pending", None)
-    session.pop("mfa_switch", None)
+    challenges.clear()
     session.pop("decoy", None)
     csrf.rotate()  # a token seen before login must not work after it
     g.new_auth_token = sessions.create(user["id"])
@@ -92,6 +91,10 @@ def admin_required(view):
             flash("Please log in first.", "error")
             return redirect(url_for("auth.login"))
         if g.user["role"] != "admin":
+            sessions.log_event(
+                "admin_access_denied", g.user["id"],
+                f"{request.method} {request.path}"[:200],
+            )
             abort(403)
         return view(**kwargs)
     return wrapped
@@ -153,8 +156,7 @@ def register():
                 # exact same next page as a new sign-up; the codes it asks for can never succeed, and
                 # the real owner is emailed a notice instead of a code (see mfa.py "decoy").
                 sessions.log_event("register_existing_email", existing["id"] if existing else None)
-                session.pop("pending", None)
-                session.pop("mfa_switch", None)
+                challenges.clear()
                 session["decoy"] = {"uid": existing["id"] if existing else None, "ts": int(time.time())}
                 flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
@@ -162,9 +164,9 @@ def register():
                 if existing is not None:
                     sessions.revoke_all_for_user(user_id, reason="re-registered_unconfirmed")
                 sessions.log_event("register", user_id)
-                session.pop("mfa_switch", None)
+                challenges.clear()
                 session.pop("decoy", None)
-                session["pending"] = {"uid": user_id, "ts": int(time.time())}
+                challenges.create(user_id, "login")
                 flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
         flash(error, "error")
@@ -196,8 +198,8 @@ def login():
         else:
             # Password is correct, but the user is NOT logged in yet: park them in a "pending"
             # state that only unlocks the second-factor pages (see mfa.py).
-            session.pop("mfa_switch", None)
-            session["pending"] = {"uid": user["id"], "ts": int(time.time())}
+            challenges.clear()
+            challenges.create(user["id"], "login")
             if user["mfa_method"] == "email":
                 from identity.mfa import report_issue, send_login_code  # local import: mfa imports this module
                 report_issue(send_login_code(user))
@@ -211,6 +213,7 @@ def logout():
         sessions.revoke(g.auth_session["id"], "logout")  # dead on the server, not just the browser
         sessions.log_event("logout", g.user["id"])
     g.clear_auth_cookie = True
+    challenges.clear()
     session.clear()
     csrf.rotate()
     flash("You have been logged out.", "info")

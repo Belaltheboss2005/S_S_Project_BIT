@@ -42,14 +42,53 @@ def migrate_auth_schema():
 
     columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)")}
     additions = {
-        "revoked_reason": "TEXT",
-        "ip": "TEXT NOT NULL DEFAULT ''",
-        "travel_alerted": "INTEGER NOT NULL DEFAULT 0",
+        "revoked_reason": "ALTER TABLE sessions ADD COLUMN revoked_reason TEXT",
+        "ip": "ALTER TABLE sessions ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
+        "travel_alerted": "ALTER TABLE sessions ADD COLUMN travel_alerted INTEGER NOT NULL DEFAULT 0",
     }
-    for name, definition in additions.items():
+    for name, statement in additions.items():
         if name not in columns:
-            db.execute(f"ALTER TABLE sessions ADD COLUMN {name} {definition}")
+            db.execute(statement)
 
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS auth_challenges ("
+        "token_hash TEXT PRIMARY KEY, "
+        "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+        "kind TEXT NOT NULL CHECK (kind IN ('login', 'switch')), "
+        "provider TEXT NOT NULL CHECK (provider IN ('local', 'google')), "
+        "session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE, "
+        "created_at INTEGER NOT NULL, "
+        "method TEXT, "
+        "email_ok INTEGER NOT NULL DEFAULT 0, "
+        "webauthn_challenge TEXT, "
+        "webauthn_purpose TEXT, "
+        "webauthn_created_at INTEGER)"
+    )
+    challenge_columns = {
+        row["name"] for row in db.execute("PRAGMA table_info(auth_challenges)")
+    }
+    challenge_additions = {
+        "webauthn_challenge": "ALTER TABLE auth_challenges ADD COLUMN webauthn_challenge TEXT",
+        "webauthn_purpose": "ALTER TABLE auth_challenges ADD COLUMN webauthn_purpose TEXT",
+        "webauthn_created_at": "ALTER TABLE auth_challenges ADD COLUMN webauthn_created_at INTEGER",
+    }
+    for name, statement in challenge_additions.items():
+        if name not in challenge_columns:
+            db.execute(statement)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_auth_challenges_user ON auth_challenges(user_id)")
+    security_event_columns = {
+        row["name"] for row in db.execute("PRAGMA table_info(security_events)")
+    }
+    if {"ip", "event", "ts"}.issubset(security_event_columns):
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_events_ip_event_ts "
+            "ON security_events(ip, event, ts)"
+        )
+    if {"user_id", "event", "ts"}.issubset(security_event_columns):
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_events_user_event_ts "
+            "ON security_events(user_id, event, ts)"
+        )
     db.execute(
         "CREATE TABLE IF NOT EXISTS recovery_codes ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, "
@@ -59,6 +98,67 @@ def migrate_auth_schema():
         "used_at INTEGER)"
     )
     db.execute("CREATE INDEX IF NOT EXISTS idx_recovery_user ON recovery_codes(user_id)")
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS admin_audit_events ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "ts INTEGER NOT NULL, "
+        "actor_user_id INTEGER NOT NULL, "
+        "action TEXT NOT NULL, "
+        "object_type TEXT NOT NULL, "
+        "object_id TEXT NOT NULL, "
+        "before_json TEXT NOT NULL DEFAULT '', "
+        "after_json TEXT NOT NULL DEFAULT '', "
+        "ip TEXT NOT NULL DEFAULT '', "
+        "result TEXT NOT NULL DEFAULT 'success' CHECK (result = 'success'))"
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_admin_audit_ts ON admin_audit_events(ts)")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_admin_audit_action_ts ON admin_audit_events(action, ts)"
+    )
+    db.execute(
+        "CREATE TRIGGER IF NOT EXISTS admin_audit_no_update BEFORE UPDATE ON admin_audit_events "
+        "BEGIN SELECT RAISE(ABORT, 'admin audit events are append-only'); END"
+    )
+    db.execute(
+        "CREATE TRIGGER IF NOT EXISTS admin_audit_no_delete BEFORE DELETE ON admin_audit_events "
+        "BEGIN SELECT RAISE(ABORT, 'admin audit events are append-only'); END"
+    )
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS coupon_redemptions ("
+        "coupon_id INTEGER NOT NULL REFERENCES coupons(id), "
+        "user_id INTEGER NOT NULL REFERENCES users(id), "
+        "order_id INTEGER NOT NULL UNIQUE REFERENCES orders(id), "
+        "redeemed_at INTEGER NOT NULL, "
+        "PRIMARY KEY (coupon_id, user_id))"
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_user"
+        " ON coupon_redemptions(user_id, coupon_id)"
+    )
+    db.execute(
+        "CREATE TRIGGER IF NOT EXISTS coupon_redemptions_no_update "
+        "BEFORE UPDATE ON coupon_redemptions "
+        "BEGIN SELECT RAISE(ABORT, 'coupon redemptions are append-only'); END"
+    )
+    db.execute(
+        "CREATE TRIGGER IF NOT EXISTS coupon_redemptions_no_delete "
+        "BEFORE DELETE ON coupon_redemptions "
+        "BEGIN SELECT RAISE(ABORT, 'coupon redemptions are append-only'); END"
+    )
+    existing_tables = {
+        row["name"] for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if {"orders", "coupons"}.issubset(existing_tables):
+        db.execute(
+            "INSERT OR IGNORE INTO coupon_redemptions "
+            "(coupon_id, user_id, order_id, redeemed_at) "
+            "SELECT c.id, o.user_id, o.id,"
+            " COALESCE(CAST(strftime('%s', o.created_at) AS INTEGER), 0)"
+            " FROM orders o JOIN coupons c ON c.code = o.coupon_code"
+            " WHERE o.coupon_code IS NOT NULL"
+        )
     db.commit()
 
 
@@ -99,6 +199,14 @@ def init_db_command():
     click.echo("Database initialised with demo data.")
 
 
+@click.command("migrate-auth")
+def migrate_auth_schema_command():
+    """Apply additive authentication and admin-audit schema changes."""
+    migrate_auth_schema()
+    click.echo("Authentication and admin-audit schema migrated.")
+
+
 def init_app(app):
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+    app.cli.add_command(migrate_auth_schema_command)

@@ -51,3 +51,49 @@ def register_blocked():
         " AND event IN ('register', 'register_existing_email') AND ip = ?",
         (_since(), request.remote_addr or "")).fetchone()["c"]
     return n >= current_app.config["REGISTER_IP_MAX"]
+
+
+def checkout_block_reason(user_id):
+    """Atomically record a checkout attempt or flag an account/IP burst."""
+    cfg = current_app.config
+    now = int(time.time())
+    ip = request.remote_addr or ""
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        user_attempts = db.execute(
+            "SELECT COUNT(*) AS c FROM security_events"
+            " WHERE event = 'checkout_attempt' AND user_id = ? AND ts >= ?",
+            (user_id, now - cfg["CHECKOUT_USER_WINDOW"]),
+        ).fetchone()["c"]
+        ip_attempts = db.execute(
+            "SELECT COUNT(*) AS c FROM security_events"
+            " WHERE event = 'checkout_attempt' AND ip = ? AND ts >= ?",
+            (ip, now - cfg["CHECKOUT_IP_WINDOW"]),
+        ).fetchone()["c"]
+
+        reason = None
+        if user_attempts >= cfg["CHECKOUT_USER_MAX_REQUESTS"]:
+            reason = "account_burst"
+        elif ip_attempts >= cfg["CHECKOUT_IP_MAX_REQUESTS"]:
+            reason = "ip_rate"
+
+        from identity import sessions
+
+        if reason is None:
+            sessions.log_event("checkout_attempt", user_id)
+            return None
+
+        already_alerted = db.execute(
+            "SELECT 1 FROM security_events WHERE event = 'checkout_burst_suspected'"
+            " AND ip = ? AND ts >= ? LIMIT 1",
+            (ip, now - cfg["CHECKOUT_IP_WINDOW"]),
+        ).fetchone()
+        if already_alerted is None:
+            sessions.log_event("checkout_burst_suspected", user_id, reason)
+        else:
+            db.commit()
+        return reason
+    except Exception:
+        db.rollback()
+        raise

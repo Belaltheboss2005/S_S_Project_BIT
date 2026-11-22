@@ -1,14 +1,18 @@
 """Session cart and coupon application. Owner: Member 2."""
 import re
+import time
 
 from flask import (Blueprint, flash, redirect, render_template, request,
-                   session, url_for)
+                   g, session, url_for)
 
 from db import get_db
+from identity import sessions
 
 bp = Blueprint("cart", __name__, url_prefix="/cart")
 
 MAX_QTY = 99
+COUPON_FAIL_WINDOW = 15 * 60
+COUPON_MAX_FAILURES = 10
 # Whitelist, not int(): Python's int() also accepts "+5", "1_0", " 7 " and non-ASCII digits such
 # as "٣". Only 1-2 plain ASCII digits are a quantity; the range check below does the rest.
 QTY_RE = re.compile(r"[0-9]{1,2}", re.ASCII)
@@ -54,10 +58,19 @@ def evaluate_coupon(code, subtotal):
     return c, subtotal * c["percent"] // 100
 
 
+def has_redeemed_coupon(user_id, coupon_id):
+    return get_db().execute(
+        "SELECT 1 FROM coupon_redemptions WHERE user_id = ? AND coupon_id = ?",
+        (user_id, coupon_id),
+    ).fetchone() is not None
+
+
 @bp.route("/")
 def view():
     lines, subtotal = cart_lines()
     coupon, discount = evaluate_coupon(session.get("coupon"), subtotal)
+    if coupon is not None and g.user and has_redeemed_coupon(g.user["id"], coupon["id"]):
+        coupon, discount = None, 0
     if session.get("coupon") and coupon is None:
         session.pop("coupon", None)
     return render_template("cart.html", lines=lines, subtotal=subtotal,
@@ -123,10 +136,23 @@ def remove(product_id):
 @bp.route("/coupon", methods=["POST"])
 def apply_coupon():
     code = request.form.get("code", "").strip().upper()[:40]
+    db = get_db()
+    ip = request.remote_addr or ""
+    since = int(time.time()) - COUPON_FAIL_WINDOW
+    failures = db.execute(
+        "SELECT COUNT(*) AS c FROM security_events"
+        " WHERE event = 'coupon_invalid' AND ip = ? AND ts >= ?",
+        (ip, since),
+    ).fetchone()["c"]
+    if failures >= COUPON_MAX_FAILURES:
+        sessions.log_event("coupon_throttled", g.user["id"] if g.user else None)
+        flash("Too many invalid coupon attempts. Please try again later.", "error")
+        return redirect(url_for("cart.view"))
     _, subtotal = cart_lines()
     coupon, _ = evaluate_coupon(code, subtotal)
-    if coupon is None:
-        flash("That coupon code is invalid or expired.", "error")
+    if coupon is None or (g.user and has_redeemed_coupon(g.user["id"], coupon["id"])):
+        sessions.log_event("coupon_invalid", g.user["id"] if g.user else None)
+        flash("That coupon code is invalid, expired, or already used by this account.", "error")
     else:
         session["coupon"] = code
         flash(f"Coupon {code} applied ({coupon['percent']}% off).", "success")

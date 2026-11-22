@@ -6,8 +6,8 @@ explains that Google login is not configured yet.
 Protections: `state` (login-CSRF), `nonce` (ID-token replay), PKCE (code interception), ID token
 signature/audience/issuer/expiry verified by google-auth, `email_verified` required, fixed
 redirect URI from config (never built from the Host header), safe account linking (see
-resolve_user). A Google sign-in counts as strong authentication on its own: Google applies its own
-MFA, so we do not ask for a second factor on top.
+`resolve_user`). Google identity verification is the first factor; a local MFA factor must also
+be completed, or enrolled on the first sign-in, before the app creates an authenticated session.
 """
 import base64
 import hashlib
@@ -19,10 +19,10 @@ import time
 from urllib.parse import urlencode
 
 import requests
-from flask import Blueprint, current_app, flash, redirect, request, session, url_for
+from flask import Blueprint, current_app, flash, g, redirect, request, session, url_for
 from identity.password_hash import generate_password_hash
 
-from identity import sessions
+from identity import challenges, sessions
 from identity.auth import finish_login
 from db import get_db
 
@@ -123,8 +123,16 @@ def callback():
     user = resolve_user(str(sub), email)
     if user is None:
         return _fail("This account cannot sign in with Google.", "oauth_denied", email[:100])
-    finish_login(user, "google")
-    return redirect(url_for("catalog.index"))
+    if g.auth_session is not None:
+        sessions.revoke(g.auth_session["id"], "google_mfa_pending")
+        g.clear_auth_cookie = True
+    challenges.clear()
+    challenges.create(user["id"], "login", provider="google")
+    if user["mfa_method"] == "email":
+        from identity.mfa import report_issue, send_login_code
+        report_issue(send_login_code(user))
+    flash("Google verified your identity. Complete or set up a local second factor to continue.", "info")
+    return redirect(url_for("mfa.gate"))
 
 
 def _username_from(email):
