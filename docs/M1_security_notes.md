@@ -146,3 +146,18 @@ first, and accept the browser warning once.
 - Naive-vs-defended demos for each row above (attack shown on port 5001, failing on 5000), with
   saved requests and responses as evidence.
 - Matrix rows: copy section 1 into the team's Security Coverage Matrix.
+
+## 8. Logic bugs found in review and fixed
+
+The regressions are covered by section 9 of `tests/test_m1_hardening.py`.
+
+| # | Bug | Effect | Fix |
+|---|---|---|---|
+| L1 | The per-email failure counter never restarted after a correct password | Earlier typos could lock out a user who later entered the right password | Failures count only after the latest `login_password_ok` event for that email. The per-IP spray counter deliberately does not reset. |
+| L2 | Login silently truncated overlong credentials | A correct maximum-length password followed by extra characters could still authenticate | Reject overlong input while hashing only a bounded slice, keeping input handling bounded and preserving the password-hash work. |
+| L3 | The registration decoy masked the owner's email and showed `***` for disabled accounts | Registration behavior could reveal account state | Store and display a masked form of the address the visitor entered, not the owner's email. |
+| L4 | A pending login challenge survived password changes or resets | Someone with an old password could finish a second-factor step after the credential changed | Delete the user's pending login rows from `auth_challenges` in the same transaction as the password change. This keeps M3's server-side challenge design; no password stamp or schema change is needed. The same invalidation applies to unconfirmed-account re-registration and Google takeover. |
+| L5 | A stale or missing CSRF token gave only a generic 400 | Users could not tell whether to reload the page or whether a cross-site request was blocked | Return explanatory HTML for forms and JSON errors for API requests while retaining HTTP 400. |
+| T1 | `tests.helpers.make_app` allowed `.env` deployment settings to leak into tests | HTTPS cookies, WebAuthn origins, or production settings could make local tests fail or behave inconsistently | Pin deployment-dependent settings to development defaults; tests that need production settings supply them explicitly. |
+
+The M3 database migration already uses complete constant SQL statements for schema upgrades and preserves existing rows. The M1 branch's SQL-scan fix is retained without replacing M3's broader migration logic.

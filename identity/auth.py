@@ -214,6 +214,7 @@ def login():
             # Password is correct, but the user is NOT logged in yet: park them in a "pending"
             # state that only unlocks the second-factor pages (see mfa.py).
             sessions.log_event("login_password_ok", user["id"], throttle.email_key(email))
+            session.pop("decoy", None)
             challenges.clear()
             challenges.create(user["id"], "login")
             if user["mfa_method"] == "email":

@@ -43,6 +43,7 @@ python tests/test_m2_input_validation.py
 | `cart.update` accepted a product an admin had withdrawn. | Low | Fixed: M2-3 |
 | Unicode digits (`"٣"`) were accepted as quantities by `int()`. | Informational | Fixed: M2-2 |
 | Older database files could be missing authentication/session columns or tables, causing runtime errors. | Resolved | Startup applies constant, idempotent schema updates in a transaction and preserves existing rows; legacy email-code rows are copied when its reset-purpose constraint is updated. |
+| Schema migration SQL was assembled from a column name and definition. | Informational | Fixed: migrations now execute complete constant `ALTER TABLE` statements; `test_injection_xss.py` passes. |
 
 ## 4. Naive-vs-defended demos
 

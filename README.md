@@ -7,10 +7,14 @@
 | Secure app | `python app.py` → <http://localhost:5000> |
 | Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
 | Tests | Isolated Flask test suites; see section 10 |
-| Branch | `feat/m3-idor-tests` — M3 security coverage and fixes; not yet merged |
-| Current state | M3 defenses, fault tests, help-desk policy and local attack transcripts are complete; see `docs/M3_security_coverage.md` and `evidence/m3/` |
+| Branch | `main` — M3 and selected M1 fixes integrated locally; not pushed |
+| Current state | M3 defenses, fault tests, help-desk policy, local attack transcripts, and selected M1 authentication fixes are integrated; see the M1/M3 security notes |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
+
+### M1 fixes integrated with M3
+
+The M1 authentication fixes preserve M3's database-backed MFA challenges and checkout protections. They reset per-email login failures after a correct password without resetting the per-IP spray count, reject overlong login inputs instead of truncating them, invalidate pending login challenges after credential changes, mask the address entered in registration decoys, and explain CSRF rejections. No schema change was needed. See [`docs/M1_security_notes.md`](docs/M1_security_notes.md).
 
 ---
 
@@ -36,10 +40,10 @@
 | Area | Status | Notes |
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
-| Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
+| Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy and enumeration are defended; see section 6 |
 | Automated tests | ✅ | Isolated suites cover core defenses and M3 cases; `schema.sql` is the canonical database definition |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
-| Git repository | 🟡 In progress | Repository and `feat/m3-idor-tests` branch exist; changes are not yet merged |
+| Git repository | 🟡 In progress | M3 and selected M1 changes are integrated locally; remote update and PR review are pending |
 | Security Coverage Matrix | ✅ M3 complete | M3 tests and local naive-vs-defended transcripts are documented; remaining course demos/reports are separate |
 | Reports and Red/Blue exercise | ❌ Not done | Required for Phase 2 |
 | Team split | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4 |
@@ -66,6 +70,12 @@ flask --app app init-db
 ```
 
 You can also run `python app.py --rb` to reset and reseed before the server starts.
+
+Try the HTTPS profile locally (self-signed certificate):
+
+```bash
+python app.py --https                # https://localhost:5000
+```
 
 ### Existing database schema mismatches
 
@@ -408,10 +418,10 @@ python tests/test_m3_checkout_rate_limit.py # checkout burst limits and admin al
 python tests/test_m3_fault_injection.py   # rollback and mail-retry behavior
 python evidence/m3/capture.py             # local naive-vs-defended transcripts
 python tests/test_sessions.py            # sessions, legacy schema upgrades, row preservation, --rb reset
-python tests/test_m1_hardening.py        # 108 CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
+python tests/test_m1_hardening.py        # 108 CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS, regressions
 python tests/test_mfa.py                 # 61  pending login, codes, squatting, lockout, mail failure
-python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
-python tests/test_google.py              # state/nonce/PKCE, linking, local MFA, pre-hijack
+python tests/test_passkeys.py            # 37  WebAuthn: phishing, replay, clone, wrong user
+python tests/test_google.py              # 51  state/nonce/PKCE, linking, local MFA, pre-hijack
 python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live payloads + CSP
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 python tests/test_m2_input_validation.py # 51  cmd injection, traversal, SSRF, deserialization scans; bounds
@@ -445,7 +455,7 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **Diagnostics and verification:** added stage-specific safe OAuth diagnostics to the server log and `security_events.detail`; provider error codes/statuses and known ID-token error categories are recorded without tokens, authorization codes, or secrets. Used the HTTPS profile with the exact `localhost` callback and secure cookies. Two end-to-end Google logins then succeeded: one with passkey MFA and one with email MFA; `tests/test_google.py` passes all 51 checks.
 - **Enabled/disabled settings:** local test used `python app.py --https`, `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `WEBAUTHN_ORIGIN=https://localhost:5000`, and `SESSION_COOKIE_SECURE=1`. Debug mode remained off; no token/MFA checks or Google Cloud settings were disabled/changed. Windows Time was found stopped but was not reconfigured. The temporary server was stopped after verification.
 - **Database upgrades and reset:** startup now checks for known older auth/session/M3 schema and applies safe, row-preserving updates. Fresh and reset databases are built from `schema.sql`. `python app.py --rb` explicitly drops and reseeds the database; it is destructive.
-- **Selected M1 fixes ported to M3:** retained database-backed MFA challenges and checkout throttling; reset per-email login failures after a correct password without resetting the per-IP spray count; reject overlong login credentials; invalidate pending MFA logins after password changes/resets; mask the entered email in registration decoys; and return explanatory CSRF errors. No schema change was needed.
+- **Selected M1 fixes integrated with M3:** retained database-backed MFA challenges and checkout throttling; reset per-email login failures after a correct password without resetting the per-IP spray count; reject overlong login credentials; invalidate pending MFA logins after password changes/resets; mask the entered email in registration decoys; and return explanatory CSRF errors. No schema change was needed.
 
 ### John
 
