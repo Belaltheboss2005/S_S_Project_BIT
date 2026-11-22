@@ -70,6 +70,7 @@ def save_page(name, title, request_line, response):
         r"(<body[^>]*>)", lambda match: match.group(1) + banner, page,
         count=1, flags=re.IGNORECASE,
     )
+    page = "\n".join(line.rstrip() for line in page.splitlines()) + "\n"
     with open(os.path.join(screenshot_dir, name), "w", encoding="utf-8") as output:
         output.write(page)
 

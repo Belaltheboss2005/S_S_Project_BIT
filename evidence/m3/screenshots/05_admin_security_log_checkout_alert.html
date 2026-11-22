@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="[redacted]">
   <title>Admin · Security log · SecureShop</title>
-  
+
 <style>:root {
   color-scheme: light;
   --paper: #f5f3ed;
@@ -436,7 +436,7 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
     <a href="/">Shop</a>
     <a href="/newsletter">Newsletter</a>
     <a class="nav-cart" href="/cart/">Cart <span class="cart-count">0</span></a>
-    
+
       <a href="/orders">Orders</a>
       <a href="/account/">Account</a>
       <a href="/admin/">Admin</a>
@@ -444,19 +444,19 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
         <input type="hidden" name="csrf_token" value="[redacted]">
         <button class="link-button" type="submit">Log out (admin)</button>
       </form>
-    
+
   </nav>
 </header>
 
 <main class="container">
-  
-    
+
+
       <div class="flash success" role="alert">Welcome back, admin!</div>
-    
+
       <div class="flash info" role="alert">Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access.</div>
-    
-  
-  
+
+
+
 <p class="eyebrow">Admin / Audit</p>
 <h1>Security log</h1>
 <p class="muted">Recent authentication events and administrative changes. Showing up to 500 records.</p>
@@ -470,10 +470,10 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
   <h2 id="checkout-alert-title">Checkout bursts</h2>
   <p>Unusually frequent checkout attempts were detected from these IP addresses in the last five minutes:</p>
   <ul>
-    
+
     <li><code>127.0.0.1</code> — 1 flagged burst(s);
       reason: account_burst</li>
-    
+
   </ul>
 </section>
 
@@ -482,19 +482,19 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
   <label for="event-filter">Event type
     <select id="event-filter" name="event">
       <option value="">All event types</option>
-      
+
       <option value="checkout_attempt" >checkout_attempt</option>
-      
+
       <option value="checkout_burst_suspected" >checkout_burst_suspected</option>
-      
+
       <option value="login_success" >login_success</option>
-      
+
       <option value="mfa_enabled" >mfa_enabled</option>
-      
+
     </select>
   </label>
   <button type="submit">Filter log</button>
-  
+
 </form>
 
 
@@ -515,86 +515,86 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
       </tr>
     </thead>
     <tbody>
-      
+
       <tr>
-        <td>2026-11-21 23:53 UTC</td>
+        <td>2026-11-22 01:55 UTC</td>
         <td>demo_user</td>
         <td><code>login_success</code></td>
         <td>
-          
+
           <span class="audit-detail">password+email</span>
-          
+
         </td>
         <td><code>127.0.0.1</code></td>
         <td><span class="audit-result audit-result--success">success</span></td>
       </tr>
-      
+
       <tr>
-        <td>2026-11-21 23:53 UTC</td>
-        <td>demo_user</td>
-        <td><code>login_success</code></td>
-        <td>
-          
-          <span class="audit-detail">password+email</span>
-          
-        </td>
-        <td><code>127.0.0.1</code></td>
-        <td><span class="audit-result audit-result--success">success</span></td>
-      </tr>
-      
-      <tr>
-        <td>2026-11-21 23:53 UTC</td>
+        <td>2026-11-22 01:55 UTC</td>
         <td>demo_user</td>
         <td><code>checkout_attempt</code></td>
         <td>
-          
+
           <span class="audit-detail">—</span>
-          
+
         </td>
         <td><code>127.0.0.1</code></td>
         <td><span class="audit-result audit-result--success">success</span></td>
       </tr>
-      
+
       <tr
           class="audit-row-alert">
-        <td>2026-11-21 23:53 UTC</td>
+        <td>2026-11-22 01:55 UTC</td>
         <td>demo_user</td>
         <td><code>checkout_burst_suspected</code></td>
         <td>
-          
+
           <span class="audit-detail">account_burst</span>
-          
+
         </td>
         <td><code>127.0.0.1</code></td>
         <td><span class="audit-result audit-result--failed">failed</span></td>
       </tr>
-      
+
       <tr>
-        <td>2026-11-21 23:53 UTC</td>
+        <td>2026-11-22 01:55 UTC</td>
         <td>admin</td>
         <td><code>mfa_enabled</code></td>
         <td>
-          
+
           <span class="audit-detail">email</span>
-          
+
         </td>
         <td><code>127.0.0.1</code></td>
         <td><span class="audit-result audit-result--success">success</span></td>
       </tr>
-      
+
       <tr>
-        <td>2026-11-21 23:53 UTC</td>
+        <td>2026-11-22 01:55 UTC</td>
         <td>admin</td>
         <td><code>login_success</code></td>
         <td>
-          
+
           <span class="audit-detail">password+email (setup)</span>
-          
+
         </td>
         <td><code>127.0.0.1</code></td>
         <td><span class="audit-result audit-result--success">success</span></td>
       </tr>
-      
+
+      <tr>
+        <td>2026-11-22 01:55 UTC</td>
+        <td>demo_user</td>
+        <td><code>login_success</code></td>
+        <td>
+
+          <span class="audit-detail">password+email</span>
+
+        </td>
+        <td><code>127.0.0.1</code></td>
+        <td><span class="audit-result audit-result--success">success</span></td>
+      </tr>
+
     </tbody>
   </table>
 </div>

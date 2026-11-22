@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="[redacted]">
   <title>Cart · SecureShop</title>
-  
+
 <style>:root {
   color-scheme: light;
   --paper: #f5f3ed;
@@ -436,48 +436,48 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
     <a href="/">Shop</a>
     <a href="/newsletter">Newsletter</a>
     <a class="nav-cart" href="/cart/">Cart <span class="cart-count">1</span></a>
-    
+
       <a href="/orders">Orders</a>
       <a href="/account/">Account</a>
-      
+
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf_token" value="[redacted]">
         <button class="link-button" type="submit">Log out (demo_user)</button>
       </form>
-    
+
   </nav>
 </header>
 
 <main class="container">
-  
-    
+
+
       <div class="flash success" role="alert">Welcome back, demo_user!</div>
-    
+
       <div class="flash info" role="alert">Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access.</div>
-    
+
       <div class="flash success" role="alert">Added Wireless Mouse to your cart.</div>
-    
+
       <div class="flash success" role="alert">Coupon WELCOME10 applied (10% off).</div>
-    
+
       <div class="flash success" role="alert">Coupon SAVE10 applied (10% off).</div>
-    
+
       <div class="flash success" role="alert">Coupon WELCOME10 applied (10% off).</div>
-    
+
       <div class="flash success" role="alert">Coupon SAVE10 applied (10% off).</div>
-    
+
       <div class="flash success" role="alert">Coupon WELCOME10 applied (10% off).</div>
-    
+
       <div class="flash success" role="alert">Coupon SAVE10 applied (10% off).</div>
-    
-  
-  
+
+
+
 <h1>Your cart</h1>
 
 <div class="table-wrap">
 <table>
   <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Total</th><th></th></tr></thead>
   <tbody>
-  
+
   <tr>
     <td><a href="/product/1">Wireless Mouse</a></td>
     <td>$19.99</td>
@@ -496,17 +496,17 @@ th { background: #eceee5; color: var(--ink); font-size: .8rem; }
       </form>
     </td>
   </tr>
-  
+
   </tbody>
 </table>
 </div>
 
 <section class="summary">
   <p>Subtotal: <strong>$19.99</strong></p>
-  
+
     <p>Coupon SAVE10 (−10%): <strong>−$1.99</strong>
       <form method="post" action="/cart/coupon/remove" class="inline"><input type="hidden" name="csrf_token" value="[redacted]"><button class="link-button">remove</button></form></p>
-  
+
   <p class="total">Total: $18.00</p>
   <a class="button" href="/checkout">Proceed to checkout</a>
 </section>
