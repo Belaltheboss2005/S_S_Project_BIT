@@ -1,9 +1,14 @@
 """Login with Google: flow protections and account linking. Network calls to Google are stubbed.
 Run: python tests/test_google.py"""
+import io
+import logging
 import sqlite3
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import helpers
+import requests
+from google.auth import exceptions as google_exceptions
 from identity import google_login
 from helpers import Counter, full_login, last_code, make_app
 
@@ -70,6 +75,13 @@ def complete_google_mfa(app, client, email):
     return client.post("/mfa/verify/email", data={"code": last_code(app, email)})
 
 
+app = make_app(**CFG)
+with app.app_context():
+    with patch("google.oauth2.id_token.verify_oauth2_token", return_value={"sub": "g-1"}) as verify:
+        google_login.verify_id_token("fake-id-token")
+check("Google ID token verification tolerates small clock skew",
+      verify.call_args.kwargs["clock_skew_in_seconds"] == 60)
+
 # 1. not configured: button is still visible and explains itself --------------------------------------------------
 app = make_app()
 check("login page ALWAYS shows the Google button", b"Continue with Google" in app.test_client().get("/login").data)
@@ -132,7 +144,65 @@ c = app.test_client()
 _, q = start(c)
 fake_google(raise_on_exchange=True, claims={})
 c.get(f"/auth/google/callback?code=abc&state={q['state']}")
-check("failed token exchange / bad ID token signature is rejected", c.get_cookie("sid") is None)
+check("failed token exchange is rejected", c.get_cookie("sid") is None)
+
+c = app.test_client()
+_, q = start(c)
+response = requests.Response()
+response.status_code = 400
+response._content = b'{"error":"invalid_grant","error_description":"private response detail"}'
+failure = requests.HTTPError("private exception detail", response=response)
+
+def fail_exchange(_code, _verifier):
+    raise failure
+
+google_login.exchange_code = fail_exchange
+log_capture = io.StringIO()
+handler = logging.StreamHandler(log_capture)
+app.logger.addHandler(handler)
+try:
+    c.get(f"/auth/google/callback?code=private-auth-code&state={q['state']}")
+finally:
+    app.logger.removeHandler(handler)
+logged = log_capture.getvalue()
+check("token exchange failure logs Google error category and status",
+      "code exchange failed" in logged and "http_status=400" in logged
+      and "provider_error=invalid_grant" in logged)
+check("OAuth diagnostic log omits codes and response details",
+      "private-auth-code" not in logged and "private response detail" not in logged
+      and "private exception detail" not in logged)
+event_detail = row(app, "SELECT detail FROM security_events WHERE event='oauth_token_invalid' ORDER BY id DESC LIMIT 1")[0]["detail"]
+check("OAuth diagnostic is available in the security audit log",
+      "stage=code_exchange" in event_detail and "provider_error=invalid_grant" in event_detail
+      and "private-auth-code" not in event_detail and "private response detail" not in event_detail)
+
+c = app.test_client()
+_, q = start(c)
+google_login.exchange_code = lambda _code, _verifier: "private-id-token"
+
+def fail_verification(_raw_token):
+    raise google_exceptions.InvalidValue("Token has wrong audience private-client-id")
+
+google_login.verify_id_token = fail_verification
+log_capture = io.StringIO()
+handler = logging.StreamHandler(log_capture)
+app.logger.addHandler(handler)
+try:
+    c.get(f"/auth/google/callback?code=private-auth-code&state={q['state']}")
+finally:
+    app.logger.removeHandler(handler)
+logged = log_capture.getvalue()
+check("ID token verification failure is logged as a separate stage",
+      "ID token verification failed" in logged and "exception=InvalidValue" in logged
+      and "verification_error=wrong_audience" in logged)
+check("ID token diagnostic omits token contents",
+      "private-id-token" not in logged and "private-client-id" not in logged)
+event_detail = row(app, "SELECT detail FROM security_events WHERE event='oauth_token_invalid' ORDER BY id DESC LIMIT 1")[0]["detail"]
+check("ID token verification stage is available in the security audit log",
+      "stage=id_token_verification" in event_detail
+      and "verification_error=wrong_audience" in event_detail
+      and "private-id-token" not in event_detail and "private-client-id" not in event_detail)
+
 c = app.test_client()
 r = c.get("/auth/google/callback?error=access_denied")
 check("user cancelling at Google is handled", r.status_code == 302 and c.get_cookie("sid") is None)

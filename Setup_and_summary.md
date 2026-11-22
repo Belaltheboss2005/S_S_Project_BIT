@@ -139,6 +139,8 @@ The resulting self-signed certificate will produce a browser warning.
 
 The first start creates `instance/secureshop.db` and seeds it when necessary.
 
+`schema.sql` is the complete schema for a new or reset database. On later starts, the app checks for known older authentication/session/M3 schema and safely adds missing tables or columns while preserving existing rows.
+
 ### Database reset
 
 To deliberately discard and recreate a disposable database:
@@ -147,9 +149,9 @@ To deliberately discard and recreate a disposable database:
 flask --app app init-db
 ```
 
-Warning: `init-db` drops existing tables and data. Do not use it on a database containing work you need to preserve.
+You can also run `python app.py --rb` to reset and reseed before the server starts.
 
-At application startup, `db.migrate_auth_schema()` also applies additive fixes for known authentication schema changes. It preserves existing rows and adds missing session fields or the recovery-code table.
+Warning: both reset commands drop existing tables and data. Do not use them on a database containing work you need to preserve.
 
 ## 6. Test accounts
 
@@ -282,7 +284,7 @@ secrets. The browser screenshots under `evidence/m3/screenshots/` are intentiona
 ```text
 app.py                    Flask app factory and security headers
 config.py                 Environment and security configuration
-db.py / schema.sql        SQLite connection, schema, seeds, and migrations
+db.py / schema.sql        SQLite helpers, canonical schema, safe upgrades, and seeds
 identity/                 Authentication, MFA, passkeys, OAuth, sessions, recovery
 catalog/                  Product catalogue and search
 cart/                     Cart and coupons
@@ -480,4 +482,4 @@ The repository's `skills/` directory contains additional brand, redesign, and de
 
 ### Stale database errors
 
-At startup, known authentication schema additions should migrate automatically. If an existing database is disposable, reset it with `flask --app app init-db`.
+When launched with `python app.py`, known schema additions are applied automatically and preserve existing rows. Use `python app.py --rb` or `flask --app app init-db` only if you intend to erase and reseed the database.

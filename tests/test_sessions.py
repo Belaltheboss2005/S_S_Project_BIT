@@ -61,29 +61,113 @@ def raw(path, sql, args=()):
     return out
 
 
-# 0. additive migration for a database created before session metadata columns -----------
+# 0. schema.sql defines current structure; startup upgrades older DBs safely ---------------
+schema_app = helpers.make_app()
+session_columns = {row["name"] for row in raw(
+    schema_app.db_path, "PRAGMA table_info(sessions)")}
+check("schema.sql defines all session metadata columns",
+      {"revoked_reason", "ip", "travel_alerted"}.issubset(session_columns))
+schema_tables = {row["name"] for row in raw(
+    schema_app.db_path, "SELECT name FROM sqlite_master WHERE type='table'")}
+check("schema.sql defines auth, recovery, admin-audit and coupon-redemption tables",
+      {"auth_challenges", "recovery_codes", "admin_audit_events",
+       "coupon_redemptions"}.issubset(schema_tables))
+challenge_columns = {row["name"] for row in raw(
+    schema_app.db_path, "PRAGMA table_info(auth_challenges)")}
+check("schema.sql defines complete WebAuthn challenge fields",
+      {"webauthn_challenge", "webauthn_purpose", "webauthn_created_at"}
+      .issubset(challenge_columns))
+check("schema creates append-only admin audit triggers",
+      len(raw(schema_app.db_path,
+              "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'admin_audit_no_%'")) == 2)
+check("schema creates append-only coupon redemption triggers",
+      len(raw(schema_app.db_path,
+              "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'coupon_redemptions_no_%'")) == 2)
+check("no separate schema migration command is exposed",
+      "migrate-auth" not in schema_app.cli.commands)
+helpers.dbmod.prepare_database(schema_app)
+check("startup leaves a current database intact",
+      raw(schema_app.db_path, "SELECT COUNT(*) AS n FROM users")[0]["n"] == 2
+      and raw(schema_app.db_path, "SELECT COUNT(*) AS n FROM products")[0]["n"] == 8)
+
 legacy_path = os.path.join(tempfile.mkdtemp(), "legacy.db")
 legacy = sqlite3.connect(legacy_path)
-legacy.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL)")
-legacy.execute("INSERT INTO sessions (token_hash) VALUES ('preserved-session')")
+legacy.executescript("""
+CREATE TABLE users (id INTEGER PRIMARY KEY);
+INSERT INTO users (id) VALUES (1);
+CREATE TABLE products (id INTEGER PRIMARY KEY);
+CREATE TABLE coupons (id INTEGER PRIMARY KEY, code TEXT UNIQUE);
+INSERT INTO coupons (id, code) VALUES (1, 'OLD10');
+CREATE TABLE orders (
+    id INTEGER PRIMARY KEY, user_id INTEGER, coupon_code TEXT, created_at TEXT
+);
+INSERT INTO orders (id, user_id, coupon_code, created_at)
+VALUES (1, 1, 'OLD10', '2026-01-01 00:00:00');
+CREATE TABLE order_items (id INTEGER PRIMARY KEY);
+CREATE TABLE newsletter (id INTEGER PRIMARY KEY);
+CREATE TABLE sessions (
+    id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, prev_token_hash TEXT,
+    user_id INTEGER NOT NULL REFERENCES users(id), ua_hash TEXT NOT NULL,
+    net TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+    rotated_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO sessions
+    (id, token_hash, user_id, ua_hash, net, created_at, last_seen, rotated_at, expires_at)
+VALUES (1, 'preserved-session-hash', 1, 'ua', 'net', 1, 1, 1, 9999999999);
+CREATE TABLE auth_challenges (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    kind TEXT NOT NULL, provider TEXT NOT NULL, session_id INTEGER,
+    created_at INTEGER NOT NULL, method TEXT, email_ok INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO auth_challenges
+    (token_hash, user_id, kind, provider, created_at, email_ok)
+VALUES ('preserved-challenge-hash', 1, 'login', 'local', 1, 0);
+CREATE TABLE email_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose TEXT NOT NULL CHECK (purpose IN ('login', 'setup')),
+    code_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_email_codes_user ON email_codes(user_id, purpose);
+INSERT INTO email_codes (user_id, purpose, code_hash, created_at, expires_at)
+VALUES (1, 'setup', 'preserved-code-hash', 1, 9999999999);
+""")
 legacy.commit()
 legacy.close()
 legacy_app = helpers.create_app({"DATABASE": legacy_path, "TESTING": True})
-with legacy_app.app_context():
-    helpers.dbmod.migrate_auth_schema()
-columns = {row["name"] for row in raw(legacy_path, "PRAGMA table_info(sessions)")}
-check("legacy session schema gets required metadata columns",
-      {"revoked_reason", "ip", "travel_alerted"}.issubset(columns))
-check("session schema migration preserves existing rows",
-      raw(legacy_path, "SELECT token_hash FROM sessions")[0]["token_hash"] == "preserved-session")
-check("legacy schema gets the recovery-code table",
-      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovery_codes'")))
-check("legacy schema gets the admin-audit table",
-      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_audit_events'")))
-check("legacy schema gets the coupon-redemption table",
-      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='coupon_redemptions'")))
-check("legacy schema gets server-side MFA challenges",
-      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_challenges'")))
+helpers.dbmod.prepare_database(legacy_app)
+helpers.dbmod.prepare_database(legacy_app)
+legacy_columns = {row["name"] for row in raw(legacy_path, "PRAGMA table_info(sessions)")}
+legacy_tables = {row["name"] for row in raw(legacy_path,
+    "SELECT name FROM sqlite_master WHERE type='table'")}
+check("startup adds missing session columns",
+      {"revoked_reason", "ip", "travel_alerted"}.issubset(legacy_columns))
+check("startup adds missing auth, passkey, recovery, audit, and coupon tables",
+      {"auth_challenges", "security_events", "passkeys", "recovery_codes",
+       "admin_audit_events", "coupon_redemptions"}.issubset(legacy_tables))
+challenge_columns = {row["name"] for row in raw(
+    legacy_path, "PRAGMA table_info(auth_challenges)")}
+check("startup adds missing WebAuthn challenge columns",
+      {"webauthn_challenge", "webauthn_purpose", "webauthn_created_at"}
+      .issubset(challenge_columns))
+check("challenge rows survive adding WebAuthn columns",
+      raw(legacy_path, "SELECT token_hash FROM auth_challenges")[0]["token_hash"]
+      == "preserved-challenge-hash")
+email_rows = raw(legacy_path, "SELECT code_hash FROM email_codes WHERE purpose='setup'")
+check("email-code rebuild preserves existing rows",
+      len(email_rows) == 1 and email_rows[0]["code_hash"] == "preserved-code-hash")
+email_schema = raw(legacy_path,
+    "SELECT sql FROM sqlite_master WHERE type='table' AND name='email_codes'")[0]["sql"]
+check("upgraded email-code table accepts password-reset codes",
+      "'reset'" in email_schema)
+check("session rows survive the automatic upgrade",
+      raw(legacy_path, "SELECT token_hash FROM sessions")[0]["token_hash"]
+      == "preserved-session-hash")
+check("coupon redemptions are backfilled once and not duplicated",
+      raw(legacy_path, "SELECT COUNT(*) AS n FROM coupon_redemptions")[0]["n"] == 1)
 
 # init-db is an intentional destructive reset; challenge/session foreign keys must drop in order.
 reset_app = helpers.make_app()
@@ -92,6 +176,16 @@ with reset_app.app_context():
     helpers.dbmod.init_db()
 check("database can be reset repeatedly with server-side challenge tables",
       raw(reset_app.db_path, "SELECT COUNT(*) AS n FROM users")[0]["n"] == 2)
+with reset_app.app_context():
+    helpers.dbmod.get_db().execute(
+        "INSERT INTO newsletter (email, coupon_code) VALUES (?, ?)",
+        ("before-reset@example.test", "WELCOME10"),
+    )
+    helpers.dbmod.get_db().commit()
+helpers.dbmod.prepare_database(reset_app, reset=True)
+check("--rb reset drops old rows and reseeds demo accounts",
+      raw(reset_app.db_path, "SELECT COUNT(*) AS n FROM users")[0]["n"] == 2
+      and raw(reset_app.db_path, "SELECT COUNT(*) AS n FROM newsletter")[0]["n"] == 0)
 
 # 1. cookie shape ---------------------------------------------------------------
 app, path = make_app()

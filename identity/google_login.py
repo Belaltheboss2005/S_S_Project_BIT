@@ -31,6 +31,7 @@ bp = Blueprint("google", __name__, url_prefix="/auth/google")
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 STATE_TTL = 600
+ID_TOKEN_CLOCK_SKEW_SECONDS = 60
 
 
 def enabled():
@@ -86,13 +87,50 @@ def verify_id_token(raw_token):
     from google.auth.transport import requests as google_requests
     from google.oauth2 import id_token
     return id_token.verify_oauth2_token(
-        raw_token, google_requests.Request(), current_app.config["GOOGLE_CLIENT_ID"])
+        raw_token, google_requests.Request(), current_app.config["GOOGLE_CLIENT_ID"],
+        clock_skew_in_seconds=ID_TOKEN_CLOCK_SKEW_SECONDS)
 
 
 def _fail(message, event, detail=""):
     sessions.log_event(event, None, detail)
     flash(message, "error")
     return redirect(url_for("auth.login"))
+
+
+def _log_google_failure(stage, exc):
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    provider_error = None
+    verification_error = None
+    if response is not None:
+        try:
+            payload = response.json()
+        except (AttributeError, ValueError):
+            payload = None
+        if isinstance(payload, dict):
+            candidate = payload.get("error")
+            if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", candidate):
+                provider_error = candidate
+    if stage == "ID token verification":
+        message = str(exc).lower()
+        known_errors = (
+            ("wrong audience", "wrong_audience"),
+            ("used too early", "token_issued_in_future"),
+            ("token expired", "token_expired"),
+            ("unsupported signature algorithm", "unsupported_signature_algorithm"),
+            ("requires the cryptography package", "missing_cryptography"),
+        )
+        verification_error = next(
+            (category for marker, category in known_errors if marker in message), None)
+    stage_key = stage.lower().replace(" ", "_")
+    detail = ("stage={} exception={} http_status={} provider_error={} verification_error={}"
+              .format(stage_key, type(exc).__name__, status or "-", provider_error or "-",
+                      verification_error or "-"))
+    current_app.logger.warning(
+        "Google OAuth %s failed (exception=%s, http_status=%s, provider_error=%s, "
+        "verification_error=%s)",
+        stage, type(exc).__name__, status or "-", provider_error or "-", verification_error or "-")
+    return detail
 
 
 @bp.route("/callback")
@@ -110,9 +148,15 @@ def callback():
         return _fail("Google sign-in could not be verified. Please try again.", "oauth_state_invalid")
 
     try:
-        claims = verify_id_token(exchange_code(code, saved["verifier"]))
-    except Exception:
-        return _fail("Google sign-in failed. Please try again.", "oauth_token_invalid")
+        raw_token = exchange_code(code, saved["verifier"])
+    except Exception as exc:
+        detail = _log_google_failure("code exchange", exc)
+        return _fail("Google sign-in failed. Please try again.", "oauth_token_invalid", detail)
+    try:
+        claims = verify_id_token(raw_token)
+    except Exception as exc:
+        detail = _log_google_failure("ID token verification", exc)
+        return _fail("Google sign-in failed. Please try again.", "oauth_token_invalid", detail)
 
     if not hmac.compare_digest(str(claims.get("nonce", "")), saved["nonce"]):
         return _fail("Google sign-in could not be verified. Please try again.", "oauth_nonce_invalid")

@@ -111,15 +111,13 @@ if __name__ == "__main__":
     # SESSION_COOKIE_SECURE=1 and WEBAUTHN_ORIGIN=https://localhost:5000 for it in .env.
     # Real deployments terminate TLS at a reverse proxy instead; see docs/M1_security_notes.md.
     https = "--https" in sys.argv
+    reset_db = "--rb" in sys.argv
     port = 5000
     if "--port" in sys.argv:
         port_index = sys.argv.index("--port")
         if port_index + 1 < len(sys.argv):
             port = int(sys.argv[port_index + 1])
     app = create_app()
-    with app.app_context():
-        if not os.path.exists(app.config["DATABASE"]):
-            db.init_db()
-        db.migrate_auth_schema()
+    db.prepare_database(app, reset=reset_db)
     # debug=False: the Werkzeug debugger allows code execution and must never be exposed.
     app.run(host="127.0.0.1", port=port, debug=False, ssl_context="adhoc" if https else None)

@@ -37,7 +37,7 @@
 |---|---|---|
 | Required features | ✅ Done | All 8 items from brief §2 work end to end |
 | Core security | ✅ / 🟡 | SQLi, XSS, sessions, MFA, OAuth, pricing are defended; see section 6 |
-| Automated tests | ✅ | Isolated suites cover core defenses and M3 cases; the schema migration uses fixed SQL statements |
+| Automated tests | ✅ | Isolated suites cover core defenses and M3 cases; `schema.sql` is the canonical database definition |
 | Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
 | Git repository | 🟡 In progress | Repository and `feat/m3-idor-tests` branch exist; changes are not yet merged |
 | Security Coverage Matrix | ✅ M3 complete | M3 tests and local naive-vs-defended transcripts are documented; remaining course demos/reports are separate |
@@ -57,7 +57,7 @@ python app.py                       # creates instance/secureshop.db on first ru
 
 Open **<http://localhost:5000>**, not `127.0.0.1` — WebAuthn/passkeys refuse an IP address as the site identity.
 
-`schema.sql` is the fresh-database blueprint. **Do not run `init-db` on a database with data to apply a schema change**: the script drops and recreates tables. Run `python app.py` to apply additive upgrades on startup; when using Flask's CLI against an existing database, run `flask --app app migrate-auth`.
+`schema.sql` is the complete schema for a new or reset database. On first run, `python app.py` executes it and seeds demo data. On later `python app.py` starts, the app safely checks for known older authentication/session/M3 schema and adds missing tables or columns without dropping existing data.
 
 To deliberately reset and reseed a disposable database:
 
@@ -65,11 +65,13 @@ To deliberately reset and reseed a disposable database:
 flask --app app init-db
 ```
 
-### Existing database schema upgrades
+You can also run `python app.py --rb` to reset and reseed before the server starts.
 
-The secure database schema includes session metadata, `recovery_codes`, `admin_audit_events`, and `coupon_redemptions`. Older local SQLite files may predate those definitions: during sign-in, that produced `sessions has no column named ip`, and then the account page reported `no such table: recovery_codes`.
+### Existing database schema mismatches
 
-The root cause was a stale database file, not a missing definition in `schema.sql`. The additive `db.migrate_auth_schema()` migration adds missing `sessions` columns, creates `auth_challenges` and `recovery_codes`, and installs the admin-audit and coupon-redemption tables/triggers. MFA and one-use WebAuthn workflow state is stored in `auth_challenges`; the browser holds only an opaque token whose hash is stored in the database. The migration keeps existing rows and can be run repeatedly; it is not a general migration system for arbitrary future schema changes.
+Startup upgrades cover known older versions: session metadata, MFA/WebAuthn challenges, email-code reset support, recovery codes, admin audit, and coupon-redemption tracking. Existing rows are preserved; the email-code constraint update copies its rows in a transaction, and historical coupon uses are backfilled once. The upgrader does not guess how to repair a database missing core store tables.
+
+Use `python app.py --rb` or `flask --app app init-db` only when you intend to delete all existing data and rebuild from `schema.sql`. MFA and one-use WebAuthn workflow state remains stored in `auth_challenges`; the browser holds only an opaque token whose hash is stored in the database.
 
 Run the vulnerable demo separately (own database, own port):
 
@@ -144,6 +146,11 @@ A normal Gmail account sends ~500 messages/day. The password is never logged. If
 5. To test HTTPS locally, set `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `SESSION_COOKIE_SECURE=1`, and `WEBAUTHN_ORIGIN=https://localhost:5000`, then run `python app.py --https`. The local HTTPS certificate is self-signed, so the browser will show a certificate warning.
 
 `redirect_uri_mismatch` means the registered URI differs from `GOOGLE_REDIRECT_URI`. `access_denied` usually means the Gmail is not on the Test users list.
+If the app instead shows `Google sign-in failed`, check the server console or the `detail` for the latest `oauth_token_invalid` row in `security_events`. Diagnostics identify the failing stage and include a safe error category/status when available, but never the authorization code, tokens, or client secret. ID-token verification categories include audience mismatch and token clock/expiry issues. Do not share callback URLs containing `code=` values.
+
+**Resolved local sign-in issue (2026-11-22):** Google returned an ID token, but verification rejected its `iat` as `token_issued_in_future`. The local clock was about two seconds behind Google's HTTP date, and the verifier had zero clock-skew tolerance. The verifier now allows 60 seconds of clock skew; signature, issuer, audience, expiry, state, and nonce validation remain enabled. Stage-specific, sanitized diagnostics are written to the server log and the `security_events` audit detail. Two end-to-end sign-ins succeeded afterward: one with passkey MFA and one with email MFA.
+
+For that local test, HTTPS was served with `python app.py --https`; `GOOGLE_REDIRECT_URI` and `WEBAUTHN_ORIGIN` used `https://localhost:5000`, and `SESSION_COOKIE_SECURE=1`. The Windows Time service was found stopped, but was not started or reconfigured. No Google Cloud Console setting was changed, debug mode was not enabled, and no token/MFA validation was disabled.
 
 </details>
 
@@ -177,7 +184,7 @@ New registrations get $100.00 credit. Demo coupon: `WELCOME10` (10% off). The ne
 secureshop/
 ├── app.py                 app factory, security headers, error pages
 ├── config.py              settings + .env loader
-├── db.py / schema.sql     SQLite helper, seed data, tables
+├── db.py / schema.sql     SQLite helpers, safe upgrades, seed data, canonical tables
 ├── requirements*.txt      runtime and test dependencies
 ├── .env.example           copy to root .env (git-ignored)
 ├── README.md / TIMELINE.md
@@ -400,7 +407,7 @@ python tests/test_m3_admin_audit.py       # admin audit, filters, alerts, immuta
 python tests/test_m3_checkout_rate_limit.py # checkout burst limits and admin alerts
 python tests/test_m3_fault_injection.py   # rollback and mail-retry behavior
 python evidence/m3/capture.py             # local naive-vs-defended transcripts
-python tests/test_sessions.py            # 36  cookie theft, rotation, timeouts, revocation, legacy-schema migration
+python tests/test_sessions.py            # sessions, legacy schema upgrades, row preservation, --rb reset
 python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
 python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
@@ -434,14 +441,16 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 
 - **Application and baseline defenses:** protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
 
-- **Google OAuth callback troubleshooting:** confirmed that Google may have both HTTP and HTTPS callback URLs registered, but each app run sends only its configured `GOOGLE_REDIRECT_URI`; the scheme, host, port, and path must match. Documented HTTP and local HTTPS startup settings. The app binds explicitly to `127.0.0.1` while users access it as `localhost`.
-- **Verification and test isolation:** checked that both local protocol profiles serve the callback and that Google sign-in starts with the configured redirect URI. Updated `tests/test_google.py` to specify its expected callback instead of inheriting a developer's `.env`; all 37 Google OAuth checks pass.
+- **Google login troubleshooting and fix:** inspected OAuth callback and audit logs. The token exchange succeeded, but Google ID-token verification rejected the `iat` as `token_issued_in_future`; the local clock was about two seconds behind Google's HTTP date and the verifier allowed zero skew. Added a 60-second `ID_TOKEN_CLOCK_SKEW_SECONDS` tolerance without disabling signature, issuer, audience, expiry, state, nonce, or MFA checks.
+- **Diagnostics and verification:** added stage-specific safe OAuth diagnostics to the server log and `security_events.detail`; provider error codes/statuses and known ID-token error categories are recorded without tokens, authorization codes, or secrets. Used the HTTPS profile with the exact `localhost` callback and secure cookies. Two end-to-end Google logins then succeeded: one with passkey MFA and one with email MFA; `tests/test_google.py` passes all 50 checks.
+- **Enabled/disabled settings:** local test used `python app.py --https`, `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `WEBAUTHN_ORIGIN=https://localhost:5000`, and `SESSION_COOKIE_SECURE=1`. Debug mode remained off; no token/MFA checks or Google Cloud settings were disabled/changed. Windows Time was found stopped but was not reconfigured. The temporary server was stopped after verification.
+- **Database upgrades and reset:** startup now checks for known older auth/session/M3 schema and applies safe, row-preserving updates. Fresh and reset databases are built from `schema.sql`. `python app.py --rb` explicitly drops and reseeds the database; it is destructive.
 
 ### John
 
 - **Authentication hardening:** added CSRF and Origin checks, login/registration throttling, password-strength and breach checks, account-enumeration protections, recovery codes, and verified password reset.
 - **Sessions and deployment:** added production configuration checks, HTTPS cookie/HSTS settings, session IP-change auditing, and impossible-travel alerts with optional revocation.
-- **Database and compatibility fixes:** extended the schema for recovery codes and session metadata. Fixed errors caused by older local databases by applying additive startup migrations for `revoked_reason`, `ip`, `travel_alerted`, and `recovery_codes`, preserving existing rows.
+- **Database schema additions:** added definitions for recovery codes and session metadata. The previous additive migration approach is superseded: the full schema now lives in `schema.sql`, and app startup does not alter existing databases.
 - **Testing and documentation:** added and updated the security/MFA/session test suites and security notes. The README documents the stale-database errors, the safe migration behavior, and that `init-db` drops and recreates tables. The current test total is 380.
 
 ### Mohamed Hesham
@@ -451,13 +460,17 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **Application and baseline defenses:**
 Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo.
 
-- **Analysis summary:** the latest commit contained 22 changed files across three areas: a storefront redesign, Python-compatible password hashing, and repository design guidance. The most important finding was that password recovery and account code assumed scrypt was always available; the implementation now selects scrypt when supported and PBKDF2-SHA256 when it is not.
 - **Storefront refresh:** replaced the basic catalogue view with a more structured shop hero, search and category filters, accessible product cards, category artwork, improved empty states, and an expanded product-detail layout. Updated the shared header/footer and added responsive CSS for mobile, tablet, and desktop.
 - **Password compatibility:** added `identity/password_hash.py` as the shared hashing wrapper. The app now uses scrypt when `hashlib.scrypt` is available and falls back to salted PBKDF2-SHA256 with 600,000 iterations. All password, MFA, recovery, reset, account, Google-login, and database seed paths use the wrapper.
 - **Server improvements:** added `--port` support to `app.py`, allowing the development server port to be overridden while keeping port 5000 as the default.
 - **Tests and security documentation:** updated `test_m1_hardening.py` to verify recovery-code hashes for both supported algorithms and clarified the scrypt/PBKDF2 fallback in `README.md` and `docs/M1_security_notes.md`.
 - **UI development guidance:** added `AGENTS.md`, the DMCTN Cursor Taste Gate, and brand, redesign, and taste skill documents. These files require design-read, responsive, accessibility, and anti-generic-AI checks before frontend implementation.
 - **Documentation cleanup:** converted the non-English instructional prose in the Cursor rule, prompt example, and UI skill documents to English while preserving technical names, routes, and commands.
+- **M3 security hardening, tests, and evidence:**
+  - Hardened checkout, coupon handling, MFA workflows, and admin access; added transactional checks, audit logging, and checkout-burst controls.
+  - Added tests for IDOR, coupon reuse/stacking and races, concurrent checkout, MFA workflows, admin auditing, and rollback/failure handling.
+  - Added the M3 security coverage matrix and help-desk recovery policy; updated the README and project summary with M3 status.
+  - Added a local evidence runner, 19 naive/defended transcripts, and browser captures. Normalized captured HTML and refreshed the admin security-log transcript; no application behavior or PNG screenshots changed in that evidence refresh.
 
 ### Omar Ahmed
 

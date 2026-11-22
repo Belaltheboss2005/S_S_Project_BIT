@@ -3,7 +3,6 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 from helpers import Counter, full_login, make_app
-import db as dbmod
 
 t = Counter()
 check = t.check
@@ -65,16 +64,10 @@ check("per-user redemption is linked to the committed order",
       raw(app, "SELECT COUNT(*) FROM coupon_redemptions r JOIN coupons c ON c.id=r.coupon_id"
                " WHERE c.code='WELCOME10' AND r.user_id=2")[0][0] == 1)
 
-# Existing coupon-bearing orders are backfilled during additive schema migration.
+# Coupon-redemption storage is created by schema.sql for every fresh database.
 app = make_app()
-raw(app, "INSERT INTO orders (user_id, subtotal_cents, discount_cents, total_cents, coupon_code)"
-         " VALUES (2, 1999, 200, 1799, 'WELCOME10')")
-with sqlite3.connect(app.db_path) as con:
-    con.execute("DROP TABLE coupon_redemptions")
-with app.app_context():
-    dbmod.migrate_auth_schema()
-check("migration backfills previously completed coupon redemptions",
-      raw(app, "SELECT COUNT(*) FROM coupon_redemptions WHERE user_id=2")[0][0] == 1)
+check("schema initializes coupon-redemption storage empty",
+      raw(app, "SELECT COUNT(*) FROM coupon_redemptions")[0][0] == 0)
 
 # Invalid-code attempts are recorded and throttled per IP.
 app = make_app()

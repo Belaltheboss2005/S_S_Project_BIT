@@ -42,7 +42,7 @@ python tests/test_m2_input_validation.py
 | Any `<int:>` route with an ID above 2⁶³−1 crashed with `OverflowError` (HTTP 500, stack trace in the server log). Affected catalogue, cart, orders and admin routes. | Low (DoS of one request, log noise; debug is off so no trace reached the user) | Fixed: M2-1 |
 | `cart.update` accepted a product an admin had withdrawn. | Low | Fixed: M2-3 |
 | Unicode digits (`"٣"`) were accepted as quantities by `int()`. | Informational | Fixed: M2-2 |
-| The migration previously built `ALTER TABLE` with an f-string; `test_injection_xss.py` flagged it. It now selects among fixed SQL statements, so the static scan passes without a suppression. | Resolved | Fixed on `feat/m3-idor-tests`; covered by `test_injection_xss.py` and the legacy migration checks in `test_sessions.py` |
+| Older database files could be missing authentication/session columns or tables, causing runtime errors. | Resolved | Startup applies constant, idempotent schema updates in a transaction and preserves existing rows; legacy email-code rows are copied when its reset-purpose constraint is updated. |
 
 ## 4. Naive-vs-defended demos
 
