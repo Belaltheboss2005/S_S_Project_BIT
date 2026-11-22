@@ -106,6 +106,12 @@ check("password step alone is not a login", c2.get("/orders").status_code == 302
 check("endpoint without the fetch header is refused", post(c2, "/mfa/passkey/auth/options", ajax=False).status_code == 400)
 check("endpoint refuses non-JSON", c2.post("/mfa/passkey/auth/options", data="x", headers=AJAX).status_code == 400)
 a_opts = post(c2, "/mfa/passkey/auth/options").get_json()
+with c2.session_transaction() as state:
+    check("WebAuthn challenge is not stored in the browser session", "wa_challenge" not in state)
+server_challenge = row(app, "SELECT webauthn_challenge, webauthn_purpose FROM auth_challenges WHERE kind='login'")[0]
+check("WebAuthn challenge is bound to the server-side MFA challenge",
+      server_challenge["webauthn_purpose"] == "auth"
+      and server_challenge["webauthn_challenge"] == a_opts["challenge"])
 check("auth options list only this user's credential", len(a_opts["allowCredentials"]) == 1)
 good = authn.assertion(a_opts)
 r = post(c2, "/mfa/passkey/auth/verify", good)
@@ -117,7 +123,9 @@ c3 = app.test_client()
 c3.post("/login", data={"email": USER, "password": PW})
 post(c3, "/mfa/passkey/auth/options")
 r = post(c3, "/mfa/passkey/auth/verify", good)  # old assertion, new challenge
-check("replaying an old assertion fails", r.status_code == 400 and c3.get("/orders").status_code == 302)
+r_replay = post(c3, "/mfa/passkey/auth/verify", good)
+check("replaying an old assertion fails and consumes its challenge",
+      r.status_code == 400 and r_replay.status_code == 400 and c3.get("/orders").status_code == 302)
 
 # 4. each way an assertion can be wrong ----------------------------------------------------------------------------
 def attempt(label, **kw):

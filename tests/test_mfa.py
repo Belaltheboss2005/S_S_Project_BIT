@@ -1,4 +1,5 @@
 """Email-code MFA and the pending-login state. Run: python tests/test_mfa.py"""
+import hashlib
 import re
 import sqlite3
 import time
@@ -31,10 +32,25 @@ app = make_app()
 c, r = password_step(app)
 check("correct password redirects to the MFA step", r.status_code == 302 and "/mfa" in r.headers["Location"])
 check("no auth cookie after password step", c.get_cookie("sid") is None)
+with c.session_transaction() as state:
+    challenge_token = state["pending_challenge"]
+challenge = raw(app, "SELECT token_hash, kind FROM auth_challenges")[0]
+check("pending MFA state is persisted server-side as a token hash",
+      challenge["kind"] == "login" and challenge["token_hash"] == hashlib.sha256(challenge_token.encode()).hexdigest())
 for url in ("/orders", "/account/", "/checkout", "/admin/"):
     check(f"password-only session cannot open {url}", c.get(url).status_code == 302)
 check("MFA endpoints refuse anonymous visitors", app.test_client().post("/mfa/verify/email", data={"code": "123456"}).status_code == 403)
 check("anonymous /mfa/ redirects to login", app.test_client().get("/mfa/").status_code == 302)
+
+# A browser-held challenge token cannot advance the flow once its server-side record is gone.
+challenge_app = make_app()
+challenge_client, _ = password_step(challenge_app)
+with challenge_client.session_transaction() as state:
+    challenge_token = state["pending_challenge"]
+raw(challenge_app, "DELETE FROM auth_challenges WHERE token_hash=?",
+    (hashlib.sha256(challenge_token.encode()).hexdigest(),))
+check("MFA route refuses a challenge without server-side state",
+      challenge_client.get("/mfa/").status_code == 302)
 
 # 2. first login: must enrol, email proof required ---------------------------------------
 check("first-time user is asked to choose a method", b"Set up two-step verification" in c.get("/mfa/").data)
@@ -124,7 +140,9 @@ check("10 failures lock the second factor even for the right code", c.get_cookie
 app = make_app()
 c, _ = password_step(app)
 with c.session_transaction() as s:
-    s["pending"] = {"uid": s["pending"]["uid"], "ts": int(time.time()) - 3600}
+    challenge_token = s["pending_challenge"]
+raw(app, "UPDATE auth_challenges SET created_at=? WHERE token_hash=?",
+    (int(time.time()) - 3600, hashlib.sha256(challenge_token.encode()).hexdigest()))
 check("stale pending login is rejected", c.get("/mfa/").status_code == 302)
 
 # 10. password-only attacker cannot enrol their own factor ------------------------------------------------

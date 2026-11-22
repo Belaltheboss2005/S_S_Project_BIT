@@ -80,7 +80,7 @@ check("cannot view other user's order", c2.get("/orders/1").status_code == 404)
 
 # newsletter
 r = c2.post("/newsletter", data={"email": "news@x.io"})
-code = re.search(r"NEWS-[0-9A-F]{8}", r.get_data(as_text=True))
+code = re.search(r"NEWS-[0-9A-F]{32}", r.get_data(as_text=True))
 check("newsletter issues coupon", code is not None)
 check("newsletter dedupes", b"already subscribed" in c2.post("/newsletter", data={"email": "news@x.io"}).data)
 

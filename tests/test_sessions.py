@@ -78,7 +78,20 @@ check("session schema migration preserves existing rows",
       raw(legacy_path, "SELECT token_hash FROM sessions")[0]["token_hash"] == "preserved-session")
 check("legacy schema gets the recovery-code table",
       bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovery_codes'")))
+check("legacy schema gets the admin-audit table",
+      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_audit_events'")))
+check("legacy schema gets the coupon-redemption table",
+      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='coupon_redemptions'")))
+check("legacy schema gets server-side MFA challenges",
+      bool(raw(legacy_path, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_challenges'")))
 
+# init-db is an intentional destructive reset; challenge/session foreign keys must drop in order.
+reset_app = helpers.make_app()
+with reset_app.app_context():
+    helpers.dbmod.init_db()
+    helpers.dbmod.init_db()
+check("database can be reset repeatedly with server-side challenge tables",
+      raw(reset_app.db_path, "SELECT COUNT(*) AS n FROM users")[0]["n"] == 2)
 
 # 1. cookie shape ---------------------------------------------------------------
 app, path = make_app()

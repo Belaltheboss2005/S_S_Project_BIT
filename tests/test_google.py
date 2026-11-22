@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 import helpers
 from identity import google_login
-from helpers import Counter, full_login, make_app
+from helpers import Counter, full_login, last_code, make_app
 
 t = Counter()
 check = t.check
@@ -62,6 +62,14 @@ def sign_in(app, sub="g-111", email="newbuyer@gmail.com", verified=True, nonce_o
     return c, r, q
 
 
+def complete_google_mfa(app, client, email):
+    gate = client.get("/mfa/").get_data(as_text=True)
+    if "Set up two-step verification" in gate:
+        client.post("/mfa/setup/start", data={"method": "email"})
+        return client.post("/mfa/setup/confirm", data={"code": last_code(app, email)})
+    return client.post("/mfa/verify/email", data={"code": last_code(app, email)})
+
+
 # 1. not configured: button is still visible and explains itself --------------------------------------------------
 app = make_app()
 check("login page ALWAYS shows the Google button", b"Continue with Google" in app.test_client().get("/login").data)
@@ -88,7 +96,10 @@ check("state differs on every attempt", q2["state"] != q["state"])
 
 # 3. callback protections ----------------------------------------------------------------------------------------
 c, r, q = sign_in(app)
-check("valid sign-in succeeds", r.status_code == 302 and c.get("/orders").status_code == 200)
+check("valid Google identity is pending the required local factor",
+      r.status_code == 302 and "/mfa" in r.headers["Location"] and c.get("/orders").status_code == 302)
+complete_google_mfa(app, c, "newbuyer@gmail.com")
+check("local factor completes the Google sign-in", c.get("/orders").status_code == 200)
 import base64, hashlib
 sent_verifier = fake_state["verifier"]
 expected_challenge = base64.urlsafe_b64encode(hashlib.sha256(sent_verifier.encode()).digest()).rstrip(b"=").decode()
@@ -138,12 +149,18 @@ c, r, q = sign_in(app, sub="g-new", email="Fresh.User@Gmail.com")
 u = row(app, "SELECT * FROM users WHERE google_sub='g-new'")[0]
 check("account created, email lower-cased, provider=google", u["email"] == "fresh.user@gmail.com" and u["auth_provider"] == "google")
 check("starting credit applied and account confirmed", u["credit_cents"] == 10000 and u["confirmed"] == 1)
-check("Google login needs no second factor (Google did MFA)", c.get("/orders").status_code == 200)
-check("login recorded as google in the audit log", bool(row(app, "SELECT 1 FROM security_events WHERE event='login_success' AND detail='google'")))
+check("new Google account remains pending until local MFA setup", c.get("/orders").status_code == 302 and c.get_cookie("sid") is None)
+complete_google_mfa(app, c, "fresh.user@gmail.com")
+check("new Google account completes local email MFA", c.get("/orders").status_code == 200)
+check("login audit records Google plus the local factor",
+      bool(row(app, "SELECT 1 FROM security_events WHERE event='login_success' AND detail='google+email (setup)'")))
 c.post("/logout")
 c2, r, _ = sign_in(app, sub="g-new", email="Fresh.User@Gmail.com")
-check("second sign-in finds the same account (matched by sub)", len(row(app, "SELECT 1 FROM users WHERE google_sub='g-new'")) == 1 and c2.get("/orders").status_code == 200)
+complete_google_mfa(app, c2, "fresh.user@gmail.com")
+check("second sign-in finds the same account and requires local MFA",
+      len(row(app, "SELECT 1 FROM users WHERE google_sub='g-new'")) == 1 and c2.get("/orders").status_code == 200)
 c3, r, _ = sign_in(app, sub="g-new", email="changed.at.google@gmail.com")
+complete_google_mfa(app, c3, "fresh.user@gmail.com")
 check("matching uses the stable sub, not the email", len(row(app, "SELECT 1 FROM users")) == 3 and c3.get("/orders").status_code == 200)
 check("Google-only accounts hide password and MFA settings", b"managed by your Google account" in c3.get("/account/").data)
 pw = app.test_client().post("/login", data={"email": "fresh.user@gmail.com", "password": "anything-at-all"})
@@ -153,12 +170,25 @@ check("password login is impossible for Google-created accounts", pw.status_code
 app = make_app(**CFG)
 c, r, _ = sign_in(app, sub="g-link", email="user@secureshop.local")
 check("verified Google email links to the confirmed local account", row(app, "SELECT google_sub FROM users WHERE email='user@secureshop.local'")[0]["google_sub"] == "g-link")
-check("...and logs in as that account", c.get("/orders").status_code == 200)
+complete_google_mfa(app, c, "user@secureshop.local")
+check("...and logs in only after its local factor", c.get("/orders").status_code == 200)
 pwc = app.test_client()
 pwc.post("/login", data={"email": "user@secureshop.local", "password": "User#12345"})
 check("linked account still requires MFA for password logins", pwc.get("/orders").status_code == 302)
 c, r, _ = sign_in(app, sub="g-DIFFERENT", email="user@secureshop.local")
 check("a different Google identity cannot claim an already-linked account", c.get_cookie("sid") is None)
+
+# A linked account's configured local factor remains mandatory after Google verification.
+app = make_app(**CFG)
+row(app, "UPDATE users SET mfa_method='email' WHERE email='user@secureshop.local'")
+c, r, _ = sign_in(app, sub="g-mfa", email="user@secureshop.local")
+check("Google verification leaves an MFA-enabled local account pending",
+      r.status_code == 302 and "/mfa" in r.headers["Location"] and c.get_cookie("sid") is None)
+check("Google-pending session cannot access account routes", c.get("/account/").status_code == 302)
+c.post("/mfa/verify/email", data={"code": last_code(app, "user@secureshop.local")})
+check("local email factor completes Google sign-in", c.get("/account/").status_code == 200)
+check("audit log records both Google and the local factor",
+      bool(row(app, "SELECT 1 FROM security_events WHERE event='login_success' AND detail='google+email'")))
 
 # 6. pre-hijack defence for unconfirmed accounts -----------------------------------------------------------------------
 app = make_app(**CFG)
@@ -166,8 +196,9 @@ atk = app.test_client()
 atk.post("/register", data={"email": "victim@gmail.com", "username": "attacker", "password": "Sneaky-pass-901"})
 check("attacker pre-registered the victim's address (unconfirmed)", row(app, "SELECT confirmed FROM users WHERE email='victim@gmail.com'")[0]["confirmed"] == 0)
 c, r, _ = sign_in(app, sub="g-victim", email="victim@gmail.com")
+complete_google_mfa(app, c, "victim@gmail.com")
 u = row(app, "SELECT * FROM users WHERE email='victim@gmail.com'")[0]
-check("real owner signs in with Google and gets the account", c.get("/orders").status_code == 200 and u["confirmed"] == 1)
+check("real owner completes local MFA and gets the account", c.get("/orders").status_code == 200 and u["confirmed"] == 1)
 bad = app.test_client().post("/login", data={"email": "victim@gmail.com", "password": "Sneaky-pass-901"})
 check("the attacker's password no longer works", b"Incorrect" in bad.data)
 
