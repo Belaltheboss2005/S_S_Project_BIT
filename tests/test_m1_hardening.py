@@ -369,4 +369,90 @@ check("HTTPS: login cookie uses the __Host- prefix with Secure, HttpOnly, SameSi
       cookie is not None and cookie.secure and cookie.http_only and cookie.same_site == "Strict")
 check("HTTPS: no cookie named plain 'sid' in production", c2.get_cookie("sid") is None)
 
+# ============================================================================ 9. logic-bug regressions
+# Each of these was a real bug, reproduced before it was fixed.
+
+# 9.1 the per-email failure counter restarts after a correct password
+app = make_app()
+for i in range(4):
+    app.test_client().post("/login", data={"email": USER, "password": f"typo{i}"})
+app.test_client().post("/login", data={"email": USER, "password": PW})
+app.test_client().post("/login", data={"email": USER, "password": "one-more-typo"})
+r = app.test_client().post("/login", data={"email": USER, "password": PW})
+check("regression: typos, then the right password, then one typo does NOT lock the user", r.status_code == 302)
+for i in range(5):
+    app.test_client().post("/login", data={"email": USER, "password": f"guess{i}"})
+check("regression: 5 failures after the last success still lock",
+      app.test_client().post("/login", data={"email": USER, "password": PW}).status_code == 429)
+app = make_app()
+SPRAY2 = {"REMOTE_ADDR": "192.0.2.90"}
+for i in range(19):
+    app.test_client().post("/login", data={"email": f"v{i}@x.io", "password": "Spray-2026!"}, environ_overrides=SPRAY2)
+app.test_client().post("/login", data={"email": USER, "password": PW}, environ_overrides=SPRAY2)  # sprayer's own account
+app.test_client().post("/login", data={"email": "v99@x.io", "password": "Spray-2026!"}, environ_overrides=SPRAY2)
+check("regression: a sprayer logging in to its own account does not reset the per-IP counter",
+      app.test_client().post("/login", data={"email": "admin@secureshop.local", "password": "Admin#12345"},
+                             environ_overrides=SPRAY2).status_code == 429)
+
+# 9.2 over-long passwords are rejected, not truncated into a match
+app = make_app()
+long_pw = "Qx7-" + "vT9k" * 31  # exactly the 128-character maximum
+u = full_login(app, USER, PW)
+u.post("/account/", data={"action": "password", "current_password": PW, "new_password": long_pw})
+r = app.test_client().post("/login", data={"email": USER, "password": long_pw + "WRONG-EXTRA"})
+check("regression: real 128-char password + extra characters is refused", b"Incorrect" in r.data)
+r = app.test_client().post("/login", data={"email": USER, "password": long_pw})
+check("regression: the exact 128-char password still works", r.status_code == 302)
+r = app.test_client().post("/login", data={"email": USER + "x" * 300, "password": long_pw})
+check("regression: over-long email is refused, not truncated", b"Incorrect" in r.data)
+
+# 9.3 the registration decoy masks what was typed, also for disabled accounts
+app = make_app()
+raw(app, "UPDATE users SET active = 0 WHERE email = ?", (USER,))
+d = app.test_client()
+d.post("/register", data={"email": USER, "username": "probe1", "password": "Long-enough-pw-1"})
+d.post("/mfa/setup/start", data={"method": "email"})
+page = d.get("/mfa/setup/confirm").get_data(as_text=True)
+check("regression: decoy for a DISABLED account looks like a normal sign-up", "u***@secureshop.local" in page)
+
+# 9.4 a password change voids half-finished logins that used the old password
+app = make_app()
+owner = full_login(app, USER, PW)
+thief = app.test_client()
+thief.post("/login", data={"email": USER, "password": PW})
+owner.post("/account/", data={"action": "password", "current_password": PW, "new_password": "Changed-pass-2026"})
+thief.post("/mfa/verify/email", data={"code": last_code(app, USER)})
+check("regression: old-password login cannot be finished after a password change", thief.get("/orders").status_code == 302)
+check("regression: ...and its MFA pages are closed", thief.get("/mfa/").status_code == 302)
+fresh = app.test_client()
+fresh.post("/login", data={"email": USER, "password": "Changed-pass-2026"})
+fresh.post("/mfa/verify/email", data={"code": last_code(app, USER)})
+check("regression: logging in with the NEW password still works", fresh.get("/orders").status_code == 200)
+app = make_app()
+full_login(app, USER, PW)
+codes = re.findall(r"<code>([A-Z0-9]{5}-[A-Z0-9]{5})</code>",
+                   full_login(app, USER, PW).post("/account/", data={"action": "recovery_codes", "password": PW})
+                   .get_data(as_text=True))
+thief = app.test_client()
+thief.post("/login", data={"email": USER, "password": PW})
+r = app.test_client()
+r.post("/reset/", data={"email": USER})
+r.post("/reset/verify", data={"code": last_code(app, USER)})
+r.post("/reset/new", data={"recovery_code": codes[0], "new_password": "After-reset-pw-88"})
+thief.post("/mfa/verify/recovery", data={"recovery_code": codes[1]})
+check("regression: old-password login cannot be finished after a password RESET", thief.get("/orders").status_code == 302)
+
+# 9.5 CSRF refusals explain themselves
+app = make_app(CSRF_ENABLED=True)
+r = app.test_client().post("/login", data={"email": USER, "password": PW})
+check("regression: stale/missing CSRF token says the form expired (still 400)",
+      r.status_code == 400 and b"This form has expired" in r.data)
+c = app.test_client()
+tok = token_of(c)
+r = c.post("/login", data={"email": USER, "password": PW, "csrf_token": tok}, headers={"Origin": "https://evil.example"})
+check("regression: cross-site POST says it came from another website (still 400)",
+      r.status_code == 400 and b"came from another website" in r.data)
+r = c.post("/mfa/passkey/auth/options", json={}, headers={"X-Requested-With": "fetch"})
+check("regression: the JSON API gets a JSON error, not an HTML page", r.status_code == 400 and r.is_json)
+
 t.finish()

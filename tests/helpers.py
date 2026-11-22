@@ -33,9 +33,16 @@ class Counter:
 
 def make_app(**overrides):
     path = os.path.join(tempfile.mkdtemp(), "t.db")
-    # Never let a developer's real .env (Gmail password, Google keys) leak into a test run.
+    # Never let a developer's real .env leak into a test run: not the secrets (Gmail password,
+    # Google keys) and not the deployment profile (HTTPS cookies, passkey origin, production mode,
+    # travel action). Every suite starts from the same plain development settings; a test that
+    # needs production values passes them explicitly as overrides.
     cfg = {"DATABASE": path, "TESTING": True, "SMTP_HOST": "", "SMTP_USER": "", "SMTP_PASSWORD": "",
-           "GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": ""}
+           "GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": "",
+           "GOOGLE_REDIRECT_URI": "http://localhost:5000/auth/google/callback",
+           "SESSION_COOKIE_SECURE": False, "SESSION_BIND_IP": False,
+           "WEBAUTHN_RP_ID": "localhost", "WEBAUTHN_ORIGIN": "http://localhost:5000",
+           "APP_ENV": "development", "TRAVEL_ACTION": "alert"}
     cfg.update(overrides)
     app = create_app(cfg)
     with app.app_context():
