@@ -21,7 +21,7 @@ import hmac
 import secrets
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, request, session
+from flask import current_app, jsonify, render_template, request, session
 
 from identity import sessions
 
@@ -65,11 +65,20 @@ def protect():
     expected = session.get("csrf", "")
     if not _origin_ok():
         sessions.log_event("csrf_blocked", None, f"cross-origin {request.method} {request.path}"[:200])
-        abort(400)
+        return _refuse("This request came from another website, so it was blocked to protect "
+                       "your account. Open SecureShop directly and try again.")
     if not expected or not sent or not hmac.compare_digest(str(sent), str(expected)):
         sessions.log_event("csrf_blocked", None, f"bad token {request.method} {request.path}"[:200])
-        abort(400)
+        # By far the most common honest cause: the page was open for a long time, in another tab,
+        # or from before a login/logout, so its token is stale. Say so instead of a bare 400.
+        return _refuse("This form has expired. Please go back, reload the page and try again.")
     return None
+
+
+def _refuse(message):
+    if request.is_json:
+        return jsonify(error=message), 400
+    return render_template("error.html", code=400, message=message), 400
 
 
 def init_app(app):
