@@ -20,7 +20,7 @@ The defended application is in the project root. The deliberately vulnerable dem
 
 - Register and log in with a local account.
 - Confirm registration and complete two-step verification.
-- Sign in with an emailed code or a (passkey(not working at the moment)).
+- Sign in with an emailed code or a passkey.
 - Optionally sign in with Google.
 - Search and filter the product catalogue.
 - View product details and stock.
@@ -37,6 +37,8 @@ The defended application is in the project root. The deliberately vulnerable dem
 - Add, update, and withdraw products.
 - Create and manage coupons.
 - Revoke sessions when a user is disabled or re-roled.
+- Review the security log, including failed-login and checkout-burst alerts.
+- Review append-only admin audit entries with actor, target, before/after values and IP.
 
 ### Security features
 
@@ -45,6 +47,7 @@ The defended application is in the project root. The deliberately vulnerable dem
 - CSRF tokens and Origin checks on state-changing operations.
 - HttpOnly, SameSite, Secure, and `__Host-` session-cookie protections when HTTPS is enabled.
 - Server-side opaque session tokens with rotation, expiry, revocation, and audit events.
+- Per-account/per-IP checkout burst controls with admin-visible security-log alerts.
 - Password strength, breached-password, and account-enumeration protections.
 - Recovery codes and forgot-password reset using an email code plus a recovery code.
 - WebAuthn passkeys bound to the expected origin and relying party.
@@ -148,14 +151,15 @@ Warning: `init-db` drops existing tables and data. Do not use it on a database c
 
 At application startup, `db.migrate_auth_schema()` also applies additive fixes for known authentication schema changes. It preserves existing rows and adds missing session fields or the recovery-code table.
 
-## 6. Test accounts (Not working)
+## 6. Test accounts
 
 | Role | Email | Password | Store credit |
 |---|---|---|---|
 | Admin | `admin@secureshop.local` | `Admin#12345` | $1000.00 |
 | User | `user@secureshop.local` | `User#12345` | $100.00 |
 
-New local accounts receive $100.00 in store credit.
+These seeded demo accounts work in an initialized local database and are prompted to enroll MFA
+on first login. New local accounts receive $100.00 in store credit.
 
 The demo coupon is `WELCOME10` for 10% off.
 
@@ -163,7 +167,7 @@ The demo coupon is `WELCOME10` for 10% off.
 
 1. Open the registration page.
 2. Create an account.
-3. Choose email-code or (passkey(not working)) two-step setup.
+3. Choose email-code or passkey two-step setup.
 4. If email is selected, copy the code printed in the server terminal or delivered through SMTP.
 5. Complete MFA setup.
 6. For later sign-ins, enter the password and complete the second factor.
@@ -245,6 +249,12 @@ python tests/test_google.py
 python tests/test_injection_xss.py
 python tests/test_mailer.py
 python tests/test_m2_input_validation.py
+python tests/test_m3_access_workflow.py
+python tests/test_m3_coupons_races.py
+python tests/test_m3_admin_audit.py
+python tests/test_m3_checkout_rate_limit.py
+python tests/test_m3_fault_injection.py
+python evidence/m3/capture.py
 ```
 
 The suites use the Flask test client and temporary databases, so a running server is not required.
@@ -264,7 +274,8 @@ Before starting work or pushing a pull request:
 9. Run the suite owned by your feature area.
 10. Review `git status` and keep commits limited to the files you own.
 
-Do not commit `.env`, database files, generated screenshots, credentials, App Passwords, or OAuth secrets.
+Do not commit `.env`, database files, temporary captures, credentials, App Passwords, or OAuth
+secrets. The browser screenshots under `evidence/m3/screenshots/` are intentional course evidence.
 
 ## 13. Project structure
 
@@ -282,26 +293,100 @@ templates/                Jinja pages
 static/                   CSS and browser JavaScript
 tests/                    Automated security and feature checks
 naive/                    Deliberately vulnerable demo
-docs/                     M1/M2 security analysis
+docs/                     M1/M2 security analysis, M3 matrix and help-desk policy
 evidence/m2/              M2 attack evidence
+evidence/m3/              Local M3 naive-vs-defended request/response transcripts
+evidence/m3/screenshots/  M3 browser captures for IDOR, coupon stacking and security alerts
+docs/M3_security_coverage.md M3 route, test, and result matrix
+docs/M3_helpdesk_policy.md   Verified-identity help-desk recovery policy
 skills/                   Repository design skills and UI guidance
 ```
 
-## 14. Functions that remain to implement
+## 14. M3 completion and remaining work
 
-The current roadmap is documented in the README and TIMELINE.
+M3 implementation and focused test coverage are complete on the current branch,
+`feat/m3-idor-tests`. This section records the work completed and the verification actually run;
+it does not claim that the full project test suite or the remaining M4/course deliverables are done.
 
-### M3 — business logic and administration
+### M3 work completed
 
-- Add an IDOR test sweep for every route that accepts user or object IDs.
-- Test coupon abuse, repeated use, stacking, and alternating-code replay.
-- Test checkout races for stock, credit, and coupon reservations.
-- Test workflow bypasses, including MFA pending state and checkout/admin step skipping.
-- Add an admin security-log page with failure-burst and hijack alert thresholds.
-- Audit every administrative action for repudiation: who changed what and when.
-- Add a verified-identity help-desk recovery policy.
-- Add database-error and mail-failure fault-injection tests.
-- Consider bot, request-rate, and timing-anomaly checks.
+1. **IDOR and authorization**
+   - Inventoried ID-bearing product, cart, order, user, product-admin, and coupon-admin routes in
+     `docs/M3_security_coverage.md`.
+   - Added cross-user order ownership checks and tests: another user receives 404 for an order,
+     while the owner can view it.
+   - Added tests for missing IDs, cart/session scoping, and ordinary users attempting admin GET/POST
+     routes, including the security log. Admin routes reject non-admin requests.
+
+2. **Coupons**
+   - Enforced and tested per-account coupon reuse limits and global use limits.
+   - Prevented coupon stacking: applying another code replaces the prior discount rather than
+     accumulating discounts. Tests alternate two codes six times and check that a 90% coupon cannot
+     reduce the order below the configured one-coupon result.
+   - Added throttling and event logging for repeated invalid coupon guesses.
+
+3. **Checkout races and transactional behavior**
+   - Tested ten concurrent checkouts against limited stock, limited account credit, and a
+     single-use coupon. Each contention case commits only one valid order; stock and credit remain
+     nonnegative.
+   - Added a stale-price test to confirm checkout uses the current database price.
+   - Added fault-injection coverage that forces order-item insertion to fail and verifies rollback
+     of the order, inventory, balance, coupon use, and redemption.
+
+4. **Workflow enforcement**
+   - Tested direct access to account, checkout, orders, confirmation, and admin pages before MFA is
+     completed; protected access is denied or redirected.
+   - Tested that restarting MFA setup or advancing a flow without its server-side challenge state
+     cannot bypass the workflow.
+   - Covered stale/replayed passkey assertions and Google sign-in followed by the required local
+     MFA step.
+
+5. **Security log and admin audit**
+   - Added an admin-only `/admin/security-log` page with event filtering and the time, user, event,
+     IP, and result fields.
+   - Highlighted repeated failed sign-ins from one IP and checkout-burst events.
+   - Recorded successful admin mutations with actor, action, target, before/after values, and IP.
+     SQLite triggers reject attempts to update or delete admin audit rows.
+
+6. **Checkout burst controls**
+   - Added atomic limits of 5 checkout attempts per account in 10 seconds and 30 per IP in 60
+     seconds. Excess attempts are rejected and logged for the admin security log.
+
+7. **Recovery and failure handling**
+   - Documented the help-desk policy: staff must not bypass MFA or reset an account without the
+     required self-service proofs.
+   - Tested MFA email-delivery failure: it leaves no authenticated session or unusable code, and a
+     subsequent retry can complete the flow.
+
+8. **Documentation and evidence**
+   - Updated the route/test/result matrix in `docs/M3_security_coverage.md` and the evidence index
+     in `evidence/m3/README.md`.
+   - Added `evidence/m3/capture.py` to generate local naive-versus-defended request/response
+     transcripts using Flask test clients and temporary SQLite databases. It starts no HTTP server
+     and sends no requests to external targets.
+   - Generated transcripts for 19 scenarios and browser captures for IDOR, coupon stacking, and
+     the admin checkout alert, including a 360px mobile capture. Not every automated test request
+     has an individual screenshot.
+   - Verified the security-log page at 360px: the page does not overflow horizontally and the
+     table scrolls within its own container.
+
+### Focused verification completed
+
+| Test command | Assertions passed |
+|---|---:|
+| `python tests/test_m3_access_workflow.py` | 27 |
+| `python tests/test_m3_coupons_races.py` | 18 |
+| `python tests/test_m3_admin_audit.py` | 7 |
+| `python tests/test_m3_checkout_rate_limit.py` | 8 |
+| `python tests/test_m3_fault_injection.py` | 6 |
+| `python tests/test_checkout_transaction.py` | 1 |
+| `python tests/test_mfa.py` | 60 |
+| `python tests/test_m1_hardening.py` | 95 |
+| **Total** | **222** |
+
+The evidence capture runner completed successfully, and `git diff --check` passed. The full
+project-wide test suite was not run. No commit was created; changes remain on
+`feat/m3-idor-tests`, together with pre-existing uncommitted project changes.
 
 ### M4 — supply chain and course deliverables
 
@@ -320,7 +405,9 @@ The current roadmap is documented in the README and TIMELINE.
 
 ### Evidence still needed
 
-M1 hardening has implementations but the saved naive-versus-defended evidence for every M1 item is not complete. Team members should add a request, result, and screenshot or transcript for each matrix row.
+M1/M2 course-wide evidence and the formal reports/demonstration are not complete. M3-specific
+request/result transcripts are present; complete the remaining course evidence and team
+deliverables listed in `README.md` and `TIMELINE.md`.
 
 ## 15. Recommended team split
 
