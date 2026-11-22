@@ -32,11 +32,20 @@ def login_blocked(email):
     """Why the password step must be refused right now ('account' or 'ip'), or None."""
     cfg = current_app.config
     db = get_db()
+    # Only failures AFTER the last correct password count: a user who mistypes, then gets it
+    # right, starts again from zero instead of carrying old typos towards a lockout. Ordered by
+    # row id, not timestamp, so events in the same second are still ordered correctly.
+    last_ok = db.execute(
+        "SELECT COALESCE(MAX(id), 0) AS i FROM security_events WHERE event = 'login_password_ok' AND detail = ?",
+        (email_key(email),)).fetchone()["i"]
     per_email = db.execute(
-        "SELECT COUNT(*) AS c FROM security_events WHERE ts >= ? AND event = 'login_failed' AND detail = ?",
-        (_since(), email_key(email))).fetchone()["c"]
+        "SELECT COUNT(*) AS c FROM security_events"
+        " WHERE ts >= ? AND id > ? AND event = 'login_failed' AND detail = ?",
+        (_since(), last_ok, email_key(email))).fetchone()["c"]
     if per_email >= cfg["LOGIN_MAX_FAILS"]:
         return "account"
+    # The per-IP counter deliberately does NOT reset on success: a sprayer who owns one valid
+    # account must not be able to clear its own record by logging in to it.
     per_ip = db.execute(
         "SELECT COUNT(*) AS c FROM security_events WHERE ts >= ? AND event = 'login_failed' AND ip = ?",
         (_since(), request.remote_addr or "")).fetchone()["c"]

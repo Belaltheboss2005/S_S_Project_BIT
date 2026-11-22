@@ -22,6 +22,26 @@ REGISTER_MESSAGE = ("Account created. Last step: choose how you will verify it's
                     "We email you a code to confirm your address.")
 
 
+def password_stamp(password_hash):
+    """Short fingerprint of the stored password hash, kept in the pending-login state.
+
+    If the password changes (or is reset) while someone is half-way through logging in, the
+    stamp no longer matches and that half-finished login is void: whoever typed the OLD password
+    cannot finish with a second factor afterwards. A hash of the hash, so the signed-but-readable
+    session cookie never carries any part of the real password hash.
+    """
+    import hashlib
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def start_pending(user):
+    """Password step passed: park the browser in the pending-MFA state for this user."""
+    session.pop("mfa_switch", None)
+    session.pop("decoy", None)
+    session["pending"] = {"uid": user["id"], "ts": int(time.time()),
+                          "pw": password_stamp(user["password_hash"])}
+
+
 def finish_login(user, method):
     """The single place where a fully authenticated session is created.
 
@@ -155,16 +175,17 @@ def register():
                 sessions.log_event("register_existing_email", existing["id"] if existing else None)
                 session.pop("pending", None)
                 session.pop("mfa_switch", None)
-                session["decoy"] = {"uid": existing["id"] if existing else None, "ts": int(time.time())}
+                # `email` is what the visitor typed: the decoy pages show it masked exactly like a
+                # real sign-up would, even when the existing account is disabled.
+                session["decoy"] = {"uid": existing["id"] if existing else None, "ts": int(time.time()),
+                                    "email": email}
                 flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
             else:
                 if existing is not None:
                     sessions.revoke_all_for_user(user_id, reason="re-registered_unconfirmed")
                 sessions.log_event("register", user_id)
-                session.pop("mfa_switch", None)
-                session.pop("decoy", None)
-                session["pending"] = {"uid": user_id, "ts": int(time.time())}
+                start_pending({"id": user_id, "password_hash": hashed})
                 flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
         flash(error, "error")
@@ -174,8 +195,12 @@ def register():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()[:254]
-        password = request.form.get("password", "")[:current_app.config["PASSWORD_MAX_LENGTH"]]
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        # Over-long input is a failed attempt, never silently cut down: truncating would let
+        # "<the real 128-char password>WRONG" log in. No stored email or password exceeds the limits.
+        too_long = len(email) > 254 or len(password) > current_app.config["PASSWORD_MAX_LENGTH"]
+        email = email[:254]
         blocked = throttle.login_blocked(email)
         if blocked:
             # Checked BEFORE the password, so a locked address gives no oracle at all. Same message
@@ -187,7 +212,9 @@ def login():
             "SELECT * FROM users WHERE email = ?", (email,)
         ).fetchone()
 
-        password_ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
+        # The hash still runs on over-long input (on a bounded slice) so timing stays uniform.
+        password_ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH,
+                                          password[:current_app.config["PASSWORD_MAX_LENGTH"]]) and not too_long
         if user is None or not password_ok:
             sessions.log_event("login_failed", user["id"] if user else None, throttle.email_key(email))
             flash("Incorrect email or password.", "error")
@@ -196,8 +223,8 @@ def login():
         else:
             # Password is correct, but the user is NOT logged in yet: park them in a "pending"
             # state that only unlocks the second-factor pages (see mfa.py).
-            session.pop("mfa_switch", None)
-            session["pending"] = {"uid": user["id"], "ts": int(time.time())}
+            sessions.log_event("login_password_ok", user["id"], throttle.email_key(email))
+            start_pending(user)
             if user["mfa_method"] == "email":
                 from identity.mfa import report_issue, send_login_code  # local import: mfa imports this module
                 report_issue(send_login_code(user))
