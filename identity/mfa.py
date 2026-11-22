@@ -2,7 +2,8 @@
 Owner: Member 1 (flow + email codes). Passkey endpoints live in passkeys.py (Member 3).
 
 Login is two steps:
-  1. Password correct  -> session["pending"] = {uid, ts}. NOT logged in; only /mfa/* pages work.
+  1. Password correct  -> session["pending"] = {uid, ts, pw}. NOT logged in; only /mfa/* pages work.
+     `pw` is a stamp of the password hash: a password change voids a half-finished login.
   2. Second factor ok  -> auth.finish_login() creates the real server-side session.
 
 First-time users (mfa_method is NULL) must choose a method. Because anyone who knows only the
@@ -20,7 +21,7 @@ from identity.password_hash import check_password_hash
 
 from services import mailer
 from identity import recovery, sessions
-from identity.auth import finish_login, login_required
+from identity.auth import finish_login, login_required, password_stamp
 from db import get_db
 
 bp = Blueprint("mfa", __name__, url_prefix="/mfa")
@@ -49,8 +50,11 @@ def actor():
     pending = session.get("pending")
     if _fresh(pending):
         user = _active_user(pending.get("uid"))
-        if user is not None:
+        # The password must still be the one that was typed: a change or reset since then voids
+        # this half-finished login (see auth.password_stamp).
+        if user is not None and pending.get("pw") == password_stamp(user["password_hash"]):
             return user, "login"
+        session.pop("pending", None)
     elif pending is not None:
         session.pop("pending", None)  # expired
     switch = session.get("mfa_switch")
@@ -143,9 +147,9 @@ def _decoy_page(entry):
                 flash("Too many failed attempts. Please try again in 15 minutes.", "error")
                 return redirect(url_for("auth.login"))
             flash("That code is wrong or expired.", "error")
-    owner = _active_user(entry.get("uid")) if entry.get("uid") else None
-    masked = mask_email(owner["email"]) if owner else "***"
-    return render_template("mfa_email.html", mode="setup", masked=masked)
+    # Mask what the visitor typed (like a real sign-up), never something derived from the account,
+    # so a disabled or missing owner looks the same as an active one.
+    return render_template("mfa_email.html", mode="setup", masked=mask_email(entry.get("email", "")))
 
 
 # --------------------------------------------------------------------------- email one-time codes
