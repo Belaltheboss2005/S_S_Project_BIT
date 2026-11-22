@@ -1,0 +1,11 @@
+# MFA workflow bypass — naive app
+# The password step directly sets the uid cookie; the account's orders are immediately readable.
+
+---- REQUEST ----
+GET /orders immediately after password login
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Orders Shop | Cart | Orders | Admin | Debug | signed in as demo_user INTENTIONALLY VULNERABLE DEMO - local use only. Orders Order 1 - user 2 - $19.99 Order 2 - user 2 - $17.99 Order 3 - user 2 - $17.99 Order 4 - user 0 - $0.01 Order 5 - user 0 - $80.00 Order 6 - user 0 - $80.00 Order 7 - user 0 - $80.00 Order 8 - user 0 - $80.00 Order 9 - user 0 - $80.00 Order 10 - user 0 - $80.00 Order 11 - user 0 - $80.00 Order 12 - user 0 - $80.00 Order 13 - user 0 - $80.00 Order 14 - user 0 - $80.00

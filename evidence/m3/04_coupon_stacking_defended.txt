@@ -1,0 +1,11 @@
+# Coupon stacking — defended app
+# Each application replaces the prior code; only the final 10% coupon is applied.
+
+---- REQUEST ----
+GET /cart/ after six alternating coupon applications
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Cart · SecureShop SecureShop Shop Newsletter Cart 1 Orders Account Log out (demo_user) Welcome back, demo_user! Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access. Added Wireless Mouse to your cart. Coupon WELCOME10 applied (10% off). Coupon SAVE10 applied (10% off). Coupon WELCOME10 applied (10% off). Coupon SAVE10 applied (10% off). Coupon WELCOME10 applied (10% off). Coupon SAVE10 applied (10% off). Your cart Product Price Qty Total Wireless Mouse $19.99 Update $19.99 Remove Subtotal: $19.99 Coupon SAVE10 (−10%): −$1.99 remove Total: $18.00 Proceed to checkout SecureShop Considered gear for the everyday desk · CET431 course project

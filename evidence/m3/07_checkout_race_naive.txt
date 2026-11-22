@@ -1,0 +1,15 @@
+# Concurrent checkout — naive app
+# Each request trusts the submitted total and creates an order without an atomic stock or credit check.
+
+---- REQUEST ----
+10 concurrent POSTs /checkout with total=8000
+Content-Type: application/x-www-form-urlencoded
+
+total=8000
+
+---- RESPONSE ----
+HTTP 302
+Location: /orders
+
+---- BODY (text) ----
+10 responses: 302, 302, 302, 302, 302, 302, 302, 302, 302, 302; orders created: 10.

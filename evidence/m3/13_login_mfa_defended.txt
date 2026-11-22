@@ -1,0 +1,12 @@
+# Login mail failure — defended app
+# Request remains pending MFA; /account returns 302; active sessions: 0.
+
+---- REQUEST ----
+POST /login with local demo credentials while mail is unavailable
+
+---- RESPONSE ----
+HTTP 302
+Location: /mfa/
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: /mfa/ . If not, click the link.

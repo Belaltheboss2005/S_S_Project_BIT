@@ -1,0 +1,11 @@
+# Order IDOR — defended app
+# An authenticated non-owner receives the same 404 as a missing order.
+
+---- REQUEST ----
+GET /orders/1 as user#2
+
+---- RESPONSE ----
+HTTP 404
+
+---- BODY (text) ----
+Error 404 · SecureShop SecureShop Shop Newsletter Cart 0 Orders Account Log out (demo_user) Welcome back, demo_user! Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access. 404 We could not find that page. Return to the shop SecureShop Considered gear for the everyday desk · CET431 course project

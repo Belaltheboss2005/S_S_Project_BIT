@@ -1,0 +1,14 @@
+# Admin action attribution — naive app
+# Forged identity changed user 2 credit from 10000 to 11000 cents; admin_audit_events table exists: False.
+
+---- REQUEST ----
+POST /admin with forged uid=1 cookie
+Content-Type: application/x-www-form-urlencoded
+
+action=credit&uid=2&amount=1000
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Admin Shop | Cart | Orders | Admin | Debug | signed in as admin INTENTIONALLY VULNERABLE DEMO - local use only. Admin admin@secureshop.local (admin) credit $1000.00 user@secureshop.local (user) credit $110.00 Reset password (no verification) Add credit Add product

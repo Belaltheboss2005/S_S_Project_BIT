@@ -1,0 +1,15 @@
+# Unauthenticated checkout — naive app
+# No login or prior workflow state was required; saved order user_id=0, total=1.
+
+---- REQUEST ----
+POST /checkout as anonymous
+Content-Type: application/x-www-form-urlencoded
+
+total=1
+
+---- RESPONSE ----
+HTTP 302
+Location: /orders
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: /orders . If not, click the link.

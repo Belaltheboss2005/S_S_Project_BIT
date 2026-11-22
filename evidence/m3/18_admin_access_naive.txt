@@ -1,0 +1,11 @@
+# Admin authorization bypass — naive app
+# Changing the unsigned identity cookie from ordinary user 2 to admin 1 grants the admin page.
+
+---- REQUEST ----
+GET /admin after editing unsigned uid cookie
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Admin Shop | Cart | Orders | Admin | Debug | signed in as admin INTENTIONALLY VULNERABLE DEMO - local use only. Admin admin@secureshop.local (admin) credit $1000.00 user@secureshop.local (user) credit $110.00 Reset password (no verification) Add credit Add product

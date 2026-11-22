@@ -1,0 +1,15 @@
+# Unauthenticated checkout — defended app
+# The login guard redirects before order creation; no order is committed.
+
+---- REQUEST ----
+POST /checkout as anonymous
+Content-Type: application/x-www-form-urlencoded
+
+total=1
+
+---- RESPONSE ----
+HTTP 302
+Location: /login
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: /login . If not, click the link.

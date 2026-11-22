@@ -1,0 +1,12 @@
+# Concurrent checkout — defended app
+# BEGIN IMMEDIATE, conditional stock/credit updates, and burst detection allow one order only.
+
+---- REQUEST ----
+10 concurrent POSTs /checkout for one stocked item
+
+---- RESPONSE ----
+HTTP 302
+Location: /cart/
+
+---- BODY (text) ----
+10 responses: 302, 302, 302, 302, 302, 302, 302, 302, 302, 302; orders created: 1; stock: 0; credit: 2000.

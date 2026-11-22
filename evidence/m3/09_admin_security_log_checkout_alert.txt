@@ -1,0 +1,11 @@
+# Admin security log — checkout burst
+# The admin-only log exposes the detected checkout burst with its IP, reason and event row.
+
+---- REQUEST ----
+GET /admin/security-log
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Admin · Security log · SecureShop SecureShop Shop Newsletter Cart 0 Orders Account Admin Log out (admin) Welcome back, admin! Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access. Admin / Audit Security log Recent authentication events and administrative changes. Showing up to 500 records. No IP has exceeded the failed sign-in alert threshold in the last five minutes. Checkout bursts Unusually frequent checkout attempts were detected from these IP addresses in the last five minutes: 127.0.0.1 — 1 flagged burst(s); reason: account_burst Event type All event types checkout_attempt checkout_burst_suspected login_success mfa_enabled Filter log Security and administrative audit events, newest first Time (UTC) User Event Target / change IP address Result 2026-11-21 23:53 UTC demo_user login_success password+email 127.0.0.1 success 2026-11-21 23:53 UTC demo_user login_success password+email 127.0.0.1 success 2026-11-21 23:53 UTC demo_user checkout_attempt — 127.0.0.1 success 2026-11-21 23:53 UTC demo_user checkout_burst_suspected account_burst 127.0.0.1 failed 2026-11-21 23:53 UTC admin mfa_enabled email 127.0.0.1 success 2026-11-21 23:53 UTC admin login_success password+email (setup) 127.0.0.1 success 6 event(s) shown. Back to admin SecureShop Considered gear for the everyday desk · CET431 course project

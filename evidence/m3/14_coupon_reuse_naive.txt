@@ -1,0 +1,15 @@
+# Coupon reuse — naive app
+# Two discounted orders were accepted; coupon uses remains 1000; new orders: 2.
+
+---- REQUEST ----
+POST /checkout after applying WELCOME10 twice
+Content-Type: application/x-www-form-urlencoded
+
+total=1799
+
+---- RESPONSE ----
+HTTP 302
+Location: /orders
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: /orders . If not, click the link.

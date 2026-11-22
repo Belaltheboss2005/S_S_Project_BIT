@@ -1,0 +1,12 @@
+# Login mail dependency — naive app
+# Correct password immediately sets the unsigned uid cookie; the naive app has no MFA email step.
+
+---- REQUEST ----
+POST /login with local demo credentials
+
+---- RESPONSE ----
+HTTP 302
+Location: /
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: / . If not, click the link.

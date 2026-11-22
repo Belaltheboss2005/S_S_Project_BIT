@@ -1,0 +1,14 @@
+# Coupon reuse — defended app
+# Second redemption is rejected; committed order count remains 1.
+
+---- REQUEST ----
+POST /cart/coupon after first WELCOME10 redemption
+Content-Type: application/x-www-form-urlencoded
+
+code=WELCOME10
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Cart · SecureShop SecureShop Shop Newsletter Cart 1 Orders Account Log out (demo_user) Welcome back, demo_user! Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access. Added Wireless Mouse to your cart. Coupon WELCOME10 applied (10% off). Added Wireless Mouse to your cart. That coupon code is invalid, expired, or already used by this account. Your cart Product Price Qty Total Wireless Mouse $19.99 Update $19.99 Remove Subtotal: $19.99 Apply Total: $19.99 Proceed to checkout SecureShop Considered gear for the everyday desk · CET431 course project

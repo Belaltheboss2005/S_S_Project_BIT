@@ -1,0 +1,11 @@
+# Order IDOR — naive app
+# User 2 created the order; user 1 changed the numeric ID and received its stored contents.
+
+---- REQUEST ----
+GET /order/1 as uid=1
+
+---- RESPONSE ----
+HTTP 200
+
+---- BODY (text) ----
+Order 1 Shop | Cart | Orders | Admin | Debug | signed in as admin INTENTIONALLY VULNERABLE DEMO - local use only. Order 1 [1999, 1]

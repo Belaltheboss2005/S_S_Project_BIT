@@ -1,0 +1,11 @@
+# Admin authorization — defended app
+# The role check denies the request with 403 and records the denied admin access.
+
+---- REQUEST ----
+GET /admin/security-log as authenticated ordinary user
+
+---- RESPONSE ----
+HTTP 403
+
+---- BODY (text) ----
+Error 403 · SecureShop SecureShop Shop Newsletter Cart 0 Orders Account Log out (demo_user) Welcome back, demo_user! Tip: create recovery codes on your Account page, so you can still sign in if you lose your passkey or email access. 403 You do not have permission to view this page. Return to the shop SecureShop Considered gear for the everyday desk · CET431 course project

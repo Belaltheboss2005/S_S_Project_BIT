@@ -1,0 +1,15 @@
+# Admin action attribution — defended app
+# Credit changed from 10000 to 11000; audit=ADD_USER_CREDIT user#2 before={"active":1,"credit_cents":10000,"email":"user@secureshop.local","role":"user","username":"demo_user"} after={"active":1,"credit_cents":11000,"email":"user@secureshop.local","role":"user","username":"demo_user"}.
+
+---- REQUEST ----
+POST /admin/users/2 as authenticated admin
+Content-Type: application/x-www-form-urlencoded
+
+action=add_credit&amount=10
+
+---- RESPONSE ----
+HTTP 302
+Location: /admin/users
+
+---- BODY (text) ----
+Redirecting... Redirecting... You should be redirected automatically to the target URL: /admin/users . If not, click the link.
