@@ -2,13 +2,13 @@
 
 **CET431 Software Security — Fall 2026.** A small Flask + SQLite e-commerce site where both the features and the defences are graded.
 
-| | |
-|---|---|
-| Secure app | `python app.py` → <http://localhost:5000> |
-| Naive (vulnerable) demo | `python naive/app.py` → <http://127.0.0.1:5001> |
-| Tests | Isolated Flask test suites; see section 10 |
-| Branch | `main` — M3 and selected M1 fixes integrated locally; not pushed |
-| Current state | M3 defenses, fault tests, help-desk policy, local attack transcripts, and selected M1 authentication fixes are integrated; see the M1/M3 security notes |
+|                         |                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Secure app              | `python app.py` → [http://localhost:5000](http://localhost:5000)                                                   |
+| Naive (vulnerable) demo | `python naive/app.py` → [http://127.0.0.1:5001](http://127.0.0.1:5001)                                             |
+| Tests                   | Isolated Flask test suites; see section 10                                                                           |
+| Branch                  | `main` — M4 changes are uncommitted in this working copy                                                          |
+| Current state           | M3 defenses and local evidence are present; M4 supply-chain controls, matrix, and report drafts are in this snapshot |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
 
@@ -37,16 +37,16 @@ The M1 authentication fixes preserve M3's database-backed MFA challenges and che
 
 ## 1. At a glance
 
-| Area | Status | Notes |
-|---|---|---|
-| Required features | ✅ Done | All 8 items from brief §2 work end to end |
-| Core security | ✅ / 🟡 | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy and enumeration are defended; see section 6 |
-| Automated tests | ✅ | Isolated suites cover core defenses and M3 cases; `schema.sql` is the canonical database definition |
-| Naive vulnerable twin | ✅ Done | `naive/` app on port 5001, excluded from secure scans |
-| Git repository | 🟡 In progress | M3 and selected M1 changes are integrated locally; remote update and PR review are pending |
-| Security Coverage Matrix | ✅ M3 complete | M3 tests and local naive-vs-defended transcripts are documented; remaining course demos/reports are separate |
-| Reports and Red/Blue exercise | ❌ Not done | Required for Phase 2 |
-| Team split | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4 |
+| Area                          | Status            | Notes                                                                                                                |
+| ----------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Required features             | ✅ Done           | All 8 items from brief §2 work end to end                                                                           |
+| Core security                 | ✅ / 🟡           | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy and enumeration are defended; see section 6 |
+| Automated tests               | ✅                | Isolated suites cover core defenses and M3 cases; `schema.sql` is the canonical database definition                |
+| Naive vulnerable twin         | ✅ Done           | `naive/` app on port 5001, excluded from secure scans                                                              |
+| Git repository                | 🟡 In progress    | M3 and selected M1 changes are integrated locally; remote update and PR review are pending                           |
+| Security Coverage Matrix      | ✅ M3 complete    | M3 tests and local naive-vs-defended transcripts are documented; remaining course demos/reports are separate         |
+| Reports and Red/Blue exercise | ❌ Not done       | Required for Phase 2                                                                                                 |
+| Team split                    | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4                                    |
 
 ---
 
@@ -55,13 +55,13 @@ The M1 authentication fixes preserve M3's database-backed MFA challenges and che
 ```bash
 python -m venv venv
 # Windows: venv\Scripts\activate   |   macOS/Linux: source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements.txt
 python app.py                       # creates instance/secureshop.db on first run
 ```
 
-Open **<http://localhost:5000>**, not `127.0.0.1` — WebAuthn/passkeys refuse an IP address as the site identity.
+Open **[http://localhost:5000](http://localhost:5000)**, not `127.0.0.1` — WebAuthn/passkeys refuse an IP address as the site identity.
 
-`schema.sql` is the complete schema for a new or reset database. On first run, `python app.py` executes it and seeds demo data. On later `python app.py` starts, the app safely checks for known older authentication/session/M3 schema and adds missing tables or columns without dropping existing data.
+`schema.sql` is the complete schema for a new or reset database. In development, the first run executes it and seeds demo data. With `APP_ENV=production`, a fresh database gets the schema without seeded demo accounts; production identities must be provisioned separately. On later starts, the app safely checks for known older authentication/session/M3 schema and adds missing tables or columns without dropping existing data.
 
 To deliberately reset and reseed a disposable database:
 
@@ -93,27 +93,27 @@ python naive/app.py                 # http://127.0.0.1:5001
 
 Copy `.env.example` to **`.env` in the project root**. `config.py` loads it automatically; real environment variables win. `.env` is git-ignored and must never be committed. Everything is optional for local development.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `SECRET_KEY` | random per start | Signs the cart/flash cookie and keys the email-code HMAC. **Set a fixed value in production.** |
-| `DATABASE` | `instance/secureshop.db` | SQLite file path |
-| `SESSION_COOKIE_SECURE` | `0` | Set `1` behind HTTPS: `Secure` flag, `__Host-sid` name, HSTS header |
-| `SESSION_BIND_IP` | `0` | `1` binds a session to /24 IPv4 or /64 IPv6. Off by default; see section 9 |
-| `BEHIND_PROXY` | unset | `1` trusts one `X-Forwarded-For` hop — only behind your own proxy |
-| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN` | `localhost`, `http://localhost:5000` | Passkey identity; change for a real domain |
-| `SMTP_*`, `MAIL_FROM_NAME` | unset / `587` / `starttls` | Gmail delivery. Without `SMTP_HOST`, codes print to the terminal as `[DEV MAIL]` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | unset | Enables “Continue with Google”; button is always shown |
-| `APP_ENV` | `development` | `production` refuses to start with an unsafe config (see `docs/M1_security_notes.md` §6) |
-| `PASSWORD_BREACH_CHECK` | `1` | `0` skips the Have I Been Pwned check (it fails open when offline anyway) |
-| `TRAVEL_ACTION` | `alert` | `revoke` also ends a session that jumps to a distant network |
+| Variable                                                                | Default                                  | Purpose                                                                                              |
+| ----------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `SECRET_KEY`                                                          | random per start                         | Signs the cart/flash cookie and keys the email-code HMAC. **Set a fixed value in production.** |
+| `DATABASE`                                                            | `instance/secureshop.db`               | SQLite file path                                                                                     |
+| `SESSION_COOKIE_SECURE`                                               | `0`                                    | Set `1` behind HTTPS: `Secure` flag, `__Host-sid` name, HSTS header                            |
+| `SESSION_BIND_IP`                                                     | `0`                                    | `1` binds a session to /24 IPv4 or /64 IPv6. Off by default; see section 9                         |
+| `BEHIND_PROXY`                                                        | unset                                    | `1` trusts one `X-Forwarded-For` hop — only behind your own proxy                               |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGIN`                                 | `localhost`, `http://localhost:5000` | Passkey identity; change for a real domain                                                           |
+| `SMTP_*`, `MAIL_FROM_NAME`                                          | unset / `587` / `starttls`           | Gmail delivery. Without `SMTP_HOST`, codes print to the terminal as `[DEV MAIL]`                 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | unset                                    | Enables “Continue with Google”; button is always shown                                             |
+| `APP_ENV`                                                             | `development`                          | `production` refuses to start with an unsafe config (see `docs/M1_security_notes.md` §6)        |
+| `PASSWORD_BREACH_CHECK`                                               | `1`                                    | `0` skips the Have I Been Pwned check (it fails open when offline anyway)                          |
+| `TRAVEL_ACTION`                                                       | `alert`                                | `revoke` also ends a session that jumps to a distant network                                       |
 
 <details>
 <summary><strong>Gmail setup (App Password)</strong></summary>
 
 Use a dedicated Gmail account, not a personal one.
 
-1. Turn on 2-Step Verification: <https://myaccount.google.com/security>.
-2. Create an App Password: <https://myaccount.google.com/apppasswords> → name it `SecureShop`. Google shows it **once**.
+1. Turn on 2-Step Verification: [https://myaccount.google.com/security](https://myaccount.google.com/security).
+2. Create an App Password: [https://myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) → name it `SecureShop`. Google shows it **once**.
 3. Put it in root `.env`:
 
    ```ini
@@ -127,13 +127,13 @@ Use a dedicated Gmail account, not a personal one.
    Spaces in the password are ignored.
 4. Test: `flask --app app send-test-mail you@example.com` (prints `OK` or the reason).
 
-| Problem | Fix |
-|---|---|
-| `rejected the login (code 535)` | Wrong/revoked App Password, or you used the normal password |
-| App Passwords page missing | 2-Step Verification is off, or the account is protected/admin-blocked |
-| Timeout / `OSError` | Port 587 blocked: try `SMTP_PORT=465`, `SMTP_SECURITY=ssl` |
-| Mail in spam | Mark *Not spam* once |
-| Sender shows Gmail address | Normal for Gmail |
+| Problem                           | Fix                                                                   |
+| --------------------------------- | --------------------------------------------------------------------- |
+| `rejected the login (code 535)` | Wrong/revoked App Password, or you used the normal password           |
+| App Passwords page missing        | 2-Step Verification is off, or the account is protected/admin-blocked |
+| Timeout / `OSError`             | Port 587 blocked: try `SMTP_PORT=465`, `SMTP_SECURITY=ssl`        |
+| Mail in spam                      | Mark *Not spam* once                                                |
+| Sender shows Gmail address        | Normal for Gmail                                                      |
 
 A normal Gmail account sends ~500 messages/day. The password is never logged. If it leaks, revoke it on the same Google page.
 
@@ -142,7 +142,7 @@ A normal Gmail account sends ~500 messages/day. The password is never logged. If
 <details>
 <summary><strong>Google sign-in setup</strong></summary>
 
-1. Create a project at <https://console.cloud.google.com/> named `SecureShop`.
+1. Create a project at [https://console.cloud.google.com/](https://console.cloud.google.com/) named `SecureShop`.
 2. Configure the OAuth consent screen: External, app name `SecureShop`, support email, default scopes. Leave it in **Testing** and add every teammate's Gmail as a Test user.
 3. Create an OAuth client (Web application) and register the callback URI(s) you intend to use:
 
@@ -168,10 +168,10 @@ For that local test, HTTPS was served with `python app.py --https`; `GOOGLE_REDI
 
 ## 3. Test accounts and login flow
 
-| Role | Email | Password | Store credit |
-|---|---|---|---|
-| Admin | `admin@secureshop.local` | `Admin#12345` | $1000.00 |
-| User | `user@secureshop.local` | `User#12345` | $100.00 |
+| Role  | Email                      | Password        | Store credit |
+| ----- | -------------------------- | --------------- | ------------ |
+| Admin | `admin@secureshop.local` | `Admin#12345` | $1000.00     |
+| User  | `user@secureshop.local`  | `User#12345`  | $100.00      |
 
 New registrations get $100.00 credit. Demo coupon: `WELCOME10` (10% off). The newsletter issues a single-use 10% coupon.
 
@@ -244,17 +244,17 @@ Browser ──► app.py (factory, CSP, headers, error pages)
 
 ## 5. Features — done
 
-| Brief §2 feature | Where | Status |
-|---|---|---|
-| Registration, confirmation, login, logout | `identity/auth.py`, `identity/mfa.py`, `identity/passkeys.py`, `identity/google_login.py` | Working |
-| Product catalogue with search/filter | `catalog/catalog.py` | Working |
-| Cart: add, remove, change quantity, session-persistent | `cart/cart.py` | Working |
-| Coupons at checkout; newsletter issues a coupon | `cart/cart.py`, `commerce/marketing.py` | Working |
-| Checkout with store credit, confirmation, order history | `commerce/orders.py` | Working |
-| Account page: profile and own orders | `identity/account.py` | Working |
-| Admin panel: users, products, coupons | `administration/admin.py` | Working |
-| Usability: navigation, errors, desktop/mobile | `templates/`, `static/style.css` | Working |
-| Bonus: email MFA, passkeys, Google login, session list | section 6 | Working |
+| Brief §2 feature                                       | Where                                                                                             | Status  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- |
+| Registration, confirmation, login, logout               | `identity/auth.py`, `identity/mfa.py`, `identity/passkeys.py`, `identity/google_login.py` | Working |
+| Product catalogue with search/filter                    | `catalog/catalog.py`                                                                            | Working |
+| Cart: add, remove, change quantity, session-persistent  | `cart/cart.py`                                                                                  | Working |
+| Coupons at checkout; newsletter issues a coupon         | `cart/cart.py`, `commerce/marketing.py`                                                       | Working |
+| Checkout with store credit, confirmation, order history | `commerce/orders.py`                                                                            | Working |
+| Account page: profile and own orders                    | `identity/account.py`                                                                           | Working |
+| Admin panel: users, products, coupons                   | `administration/admin.py`                                                                       | Working |
+| Usability: navigation, errors, desktop/mobile           | `templates/`, `static/style.css`                                                              | Working |
+| Bonus: email MFA, passkeys, Google login, session list  | section 6                                                                                         | Working |
 
 ---
 
@@ -262,39 +262,39 @@ Browser ──► app.py (factory, CSP, headers, error pages)
 
 These rows seed the **Security Coverage Matrix** (section 8). “Partial” means the defence exists but the topic is not complete; the gap is in section 7.
 
-| # | Attack / weakness | Defence | Code | Evidence |
-|---|---|---|---|---|
-| 1 | SQL injection | Bound `?` parameters everywhere; dynamic fragment only appends constants; LIKE wildcards escaped; `<int:>` path IDs | `db.py`, all feature modules, `catalog/catalog.py` | `test_injection_xss.py`: AST scan + 20+ live payloads |
-| 2 | Reflected/stored XSS | Jinja autoescape, no `\|safe`/inline handlers, CSP `script-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'` | `app.py`, `templates/` | `test_injection_xss.py` DOM parser; Chromium blocked an injected script |
-| 3 | Session hijacking / cookie theft | 256-bit opaque token, DB stores SHA-256, UA binding, HttpOnly + SameSite=Strict + `Secure`/`__Host-` on HTTPS | `identity/sessions.py` | `test_sessions.py`: stolen cookie rejected and revoked |
-| 4 | Replay / stale tokens / fixation | 15-min rotation with 30 s grace, 30-min idle + 8-h absolute timeouts, server-side revocation | `identity/sessions.py`, `identity/auth.py` | `test_sessions.py` |
-| 5 | Credential stuffing / stolen password | Password alone never logs in; MFA required for every local account | `identity/auth.py`, `identity/mfa.py` | `test_mfa.py` |
-| 6 | Email-code brute force | 6-digit CSPRNG, HMAC-stored, single-use, 10-min expiry, 5 tries, 30 s cooldown, 10-failure lockout | `identity/mfa.py` | `test_mfa.py` |
-| 7 | MFA enrolment takeover | Cannot enrol over an existing method; first enrolment requires the emailed code | `identity/mfa.py` | `test_mfa.py` §10–11 |
-| 8 | Phishing / AiTM | Passkeys bound to origin; user verification required | `identity/passkeys.py` | `test_passkeys.py`: wrong origin/RP/key/user, replay, clone |
-| 9 | OAuth attacks | `state`, `nonce`, PKCE S256, fixed redirect, signature/audience/expiry, `email_verified`; Google is first factor and local MFA is mandatory | `identity/google_login.py`, `identity/mfa.py`, `identity/challenges.py` | `test_google.py` |
-| 10 | Account pre-hijacking via Google | Unconfirmed squatters' password, passkeys and sessions are discarded | `identity/google_login.py` | `test_google.py` §6 |
-| 11 | Broken access control | Owner-filtered order lookup returns 404; admin ID routes are role-gated and missing IDs return 404; cart is session-scoped | `identity/auth.py`, `commerce/orders.py`, `administration/admin.py` | `tests/test_m3_access_workflow.py` |
-| 12 | Price / quantity and checkout races | Price/coupon eligibility re-read inside `BEGIN IMMEDIATE`; stock, credit and coupon use update conditionally | `cart/cart.py`, `commerce/orders.py` | `tests/test_checkout_transaction.py`, `tests/test_m3_coupons_races.py` |
-| 13 | Weak credential storage | Salted Werkzeug hash: scrypt when available, PBKDF2-SHA256 fallback when Python lacks scrypt | `identity/password_hash.py` | `smoke_test.py` |
-| 14 | Hard-coded secrets *(partial)* | Secrets from env / git-ignored `.env`, never logged | `config.py`, `services/mailer.py` | `test_mailer.py`; scan still to do (section 7) |
-| 15 | Error information leakage | Debug off, generic 400/403/404/413/500, identical 404 for “missing”/“not yours” | `app.py` | `smoke_test.py` |
-| 16 | Audit trail | Security log combines auth events and admin changes; privileged mutations record actor, target, before/after values and IP; admin audit rows are append-only | `identity/sessions.py`, `administration/admin.py`, `schema.sql` | `tests/test_m3_admin_audit.py` |
-| 17 | Mail credential theft / downgrade | TLS before AUTH, certificate + hostname verified, no password over plaintext to remote host | `services/mailer.py` | `test_mailer.py` against real TLS SMTP |
-| 18 | Email address squatting | Unproven address can be re-registered; squatter's credentials/codes wiped | `identity/auth.py` | `test_mfa.py` §13 |
-| 19 | Mail outage | Friendly failure, no unusable code left, immediate retry, failure audited | `identity/mfa.py`, `services/mailer.py` | `test_mfa.py`, `test_mailer.py` |
-| 20 | CSRF | Per-session token on every POST form and the passkey API, Origin check, rotation at login/logout, explanatory HTML/JSON errors | `identity/csrf.py`, templates, `static/js/passkey.js` | `test_m1_hardening.py` §1, §9 |
-| 21 | Password brute force / stuffing / spraying | 5 fails per email since the last correct password and 20 per IP in 15 min; successful password does not reset IP spray count; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2, §9 |
-| 22 | Weak / breached passwords | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity | `identity/passwords.py` | `test_m1_hardening.py` §3 |
-| 23 | Account enumeration | Decoy flow masks the visitor's entered address, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §9 |
-| 24 | Lost second factor / help-desk social engineering | Single-use salted recovery-code hashes, shown once; reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
-| 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
-| 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
-| 27 | Integer overflow on IDs | Bounded `<int:>` converter (1..2⁶³−1) on every route; huge IDs are 404 instead of a 500 crash | `converters.py`, `app.py` | `test_m2_input_validation.py` |
-| 28 | Quantity / input bounds | ASCII-digit whitelist, qty 1–99, search 100 / category 50 / coupon 40 chars, email ≤254 never truncated, withdrawn products dropped | `cart/cart.py`, `catalog/catalog.py`, `identity/auth.py` | `test_m2_input_validation.py` |
-| 29 | Command injection / path traversal / SSRF / deserialization | N/A by construction, proven by AST scans: no shell or eval calls, no request-derived file paths, fixed https hosts only, no pickle/yaml; signed-JSON session | whole secure app | `test_m2_input_validation.py`; `docs/M2_security_notes.md` |
-| 30 | Coupon replay / guessing / stacking | One redemption per account, atomic global use limit, one coupon per order, 128-bit newsletter codes and per-IP invalid-attempt throttle | `cart/cart.py`, `commerce/orders.py`, `commerce/marketing.py`, `schema.sql` | `tests/test_m3_coupons_races.py` |
-| 31 | Checkout request bursts | Atomic per-account and per-IP windows; excess attempts are blocked, logged and surfaced in the admin security log | `identity/throttle.py`, `commerce/orders.py`, `administration/admin.py` | `tests/test_m3_checkout_rate_limit.py` |
+| #  | Attack / weakness                                           | Defence                                                                                                                                                      | Code                                                                                | Evidence                                                                   |
+| -- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1  | SQL injection                                               | Bound `?` parameters everywhere; dynamic fragment only appends constants; LIKE wildcards escaped; `<int:>` path IDs                                      | `db.py`, all feature modules, `catalog/catalog.py`                              | `test_injection_xss.py`: AST scan + 20+ live payloads                    |
+| 2  | Reflected/stored XSS                                        | Jinja autoescape, no `\|safe`/inline handlers, CSP `script-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`                                | `app.py`, `templates/`                                                          | `test_injection_xss.py` DOM parser; Chromium blocked an injected script  |
+| 3  | Session hijacking / cookie theft                            | 256-bit opaque token, DB stores SHA-256, UA binding, HttpOnly + SameSite=Strict + `Secure`/`__Host-` on HTTPS                                            | `identity/sessions.py`                                                            | `test_sessions.py`: stolen cookie rejected and revoked                   |
+| 4  | Replay / stale tokens / fixation                            | 15-min rotation with 30 s grace, 30-min idle + 8-h absolute timeouts, server-side revocation                                                                 | `identity/sessions.py`, `identity/auth.py`                                      | `test_sessions.py`                                                       |
+| 5  | Credential stuffing / stolen password                       | Password alone never logs in; MFA required for every local account                                                                                           | `identity/auth.py`, `identity/mfa.py`                                           | `test_mfa.py`                                                            |
+| 6  | Email-code brute force                                      | 6-digit CSPRNG, HMAC-stored, single-use, 10-min expiry, 5 tries, 30 s cooldown, 10-failure lockout                                                           | `identity/mfa.py`                                                                 | `test_mfa.py`                                                            |
+| 7  | MFA enrolment takeover                                      | Cannot enrol over an existing method; first enrolment requires the emailed code                                                                              | `identity/mfa.py`                                                                 | `test_mfa.py` §10–11                                                   |
+| 8  | Phishing / AiTM                                             | Passkeys bound to origin; user verification required                                                                                                         | `identity/passkeys.py`                                                            | `test_passkeys.py`: wrong origin/RP/key/user, replay, clone              |
+| 9  | OAuth attacks                                               | `state`, `nonce`, PKCE S256, fixed redirect, signature/audience/expiry, `email_verified`; Google is first factor and local MFA is mandatory            | `identity/google_login.py`, `identity/mfa.py`, `identity/challenges.py`       | `test_google.py`                                                         |
+| 10 | Account pre-hijacking via Google                            | Unconfirmed squatters' password, passkeys and sessions are discarded                                                                                         | `identity/google_login.py`                                                        | `test_google.py` §6                                                     |
+| 11 | Broken access control                                       | Owner-filtered order lookup returns 404; admin ID routes are role-gated and missing IDs return 404; cart is session-scoped                                   | `identity/auth.py`, `commerce/orders.py`, `administration/admin.py`           | `tests/test_m3_access_workflow.py`                                       |
+| 12 | Price / quantity and checkout races                         | Price/coupon eligibility re-read inside `BEGIN IMMEDIATE`; stock, credit and coupon use update conditionally                                               | `cart/cart.py`, `commerce/orders.py`                                            | `tests/test_checkout_transaction.py`, `tests/test_m3_coupons_races.py` |
+| 13 | Weak credential storage                                     | Salted Werkzeug hash: scrypt when available, PBKDF2-SHA256 fallback when Python lacks scrypt                                                                 | `identity/password_hash.py`                                                       | `smoke_test.py`                                                          |
+| 14 | Hard-coded secrets *(partial)*                            | Secrets from env / git-ignored `.env`, never logged                                                                                                        | `config.py`, `services/mailer.py`                                               | `test_mailer.py`; scan still to do (section 7)                           |
+| 15 | Error information leakage                                   | Debug off, generic 400/403/404/413/500, identical 404 for “missing”/“not yours”                                                                          | `app.py`                                                                          | `smoke_test.py`                                                          |
+| 16 | Audit trail                                                 | Security log combines auth events and admin changes; privileged mutations record actor, target, before/after values and IP; admin audit rows are append-only | `identity/sessions.py`, `administration/admin.py`, `schema.sql`               | `tests/test_m3_admin_audit.py`                                           |
+| 17 | Mail credential theft / downgrade                           | TLS before AUTH, certificate + hostname verified, no password over plaintext to remote host                                                                  | `services/mailer.py`                                                              | `test_mailer.py` against real TLS SMTP                                   |
+| 18 | Email address squatting                                     | Unproven address can be re-registered; squatter's credentials/codes wiped                                                                                    | `identity/auth.py`                                                                | `test_mfa.py` §13                                                       |
+| 19 | Mail outage                                                 | Friendly failure, no unusable code left, immediate retry, failure audited                                                                                    | `identity/mfa.py`, `services/mailer.py`                                         | `test_mfa.py`, `test_mailer.py`                                        |
+| 20 | CSRF                                                        | Per-session token on every POST form and the passkey API, Origin check, rotation at login/logout, explanatory HTML/JSON errors                               | `identity/csrf.py`, templates, `static/js/passkey.js`                           | `test_m1_hardening.py` §1, §9                                          |
+| 21 | Password brute force / stuffing / spraying                  | 5 fails per email since the last correct password and 20 per IP in 15 min; successful password does not reset IP spray count; registration capped per IP     | `identity/throttle.py`                                                            | `test_m1_hardening.py` §2, §9                                          |
+| 22 | Weak / breached passwords                                   | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity                                                                            | `identity/passwords.py`                                                           | `test_m1_hardening.py` §3                                               |
+| 23 | Account enumeration                                         | Decoy flow masks the visitor's entered address, dummy hash for unknown logins, identical reset responses                                                     | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py`                    | `test_m1_hardening.py` §4, §9                                          |
+| 24 | Lost second factor / help-desk social engineering           | Single-use salted recovery-code hashes, shown once; reset needs email code + recovery code                                                                   | `identity/recovery.py`, `identity/reset.py`                                     | `test_m1_hardening.py` §5–6                                            |
+| 25 | Session used from far away (impossible travel)              | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke                                                                  | `identity/sessions.py`                                                            | `test_m1_hardening.py` §7                                               |
+| 26 | Insecure deployment                                         | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS                                                                         | `config.py`, `app.py`                                                           | `test_m1_hardening.py` §8                                               |
+| 27 | Integer overflow on IDs                                     | Bounded `<int:>` converter (1..2⁶³−1) on every route; huge IDs are 404 instead of a 500 crash                                                           | `converters.py`, `app.py`                                                       | `test_m2_input_validation.py`                                            |
+| 28 | Quantity / input bounds                                     | ASCII-digit whitelist, qty 1–99, search 100 / category 50 / coupon 40 chars, email ≤254 never truncated, withdrawn products dropped                        | `cart/cart.py`, `catalog/catalog.py`, `identity/auth.py`                      | `test_m2_input_validation.py`                                            |
+| 29 | Command injection / path traversal / SSRF / deserialization | N/A by construction, proven by AST scans: no shell or eval calls, no request-derived file paths, fixed https hosts only, no pickle/yaml; signed-JSON session | whole secure app                                                                    | `test_m2_input_validation.py`; `docs/M2_security_notes.md`             |
+| 30 | Coupon replay / guessing / stacking                         | One redemption per account, atomic global use limit, one coupon per order, 128-bit newsletter codes and per-IP invalid-attempt throttle                      | `cart/cart.py`, `commerce/orders.py`, `commerce/marketing.py`, `schema.sql` | `tests/test_m3_coupons_races.py`                                         |
+| 31 | Checkout request bursts                                     | Atomic per-account and per-IP windows; excess attempts are blocked, logged and surfaced in the admin security log                                            | `identity/throttle.py`, `commerce/orders.py`, `administration/admin.py`       | `tests/test_m3_checkout_rate_limit.py`                                   |
 
 ---
 
@@ -310,10 +310,10 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 
 ### 7.1 Everyone — do these first
 
-- [x] **Create the Git repository.** The repository and `feat/m1-hardening` branch exist. Continue with small commits, PR reviews, and meaningful contributions from every member.
+- [X] **Create the Git repository.** The repository and `feat/m1-hardening` branch exist. Continue with small commits, PR reviews, and meaningful contributions from every member.
 - [ ] **Fix the team structure.** The brief requires **6 members (3 Red + 3 Blue)**; `TIMELINE.md` currently defines only M1–M4. Assign the six roles and update ownership.
-- [x] **Write the M3 Security Coverage Matrix** — `docs/M3_security_coverage.md`; M3 coverage is complete, course-wide demos and reports remain separate.
-- [x] **Capture M3 naive-vs-defended evidence** — `evidence/m3/` contains isolated local request/result transcripts; the runner uses no external target.
+- [X] **Write the M3 Security Coverage Matrix** — `docs/M3_security_coverage.md`; M3 coverage is complete, course-wide demos and reports remain separate.
+- [X] **Capture M3 naive-vs-defended evidence** — `evidence/m3/` contains isolated local request/result transcripts; the runner uses no external target.
 - [ ] **Self-test with the lab tools** for every matrix row; fix what breaks and keep evidence.
 - [ ] **Run the Red Team vs Blue Team window** — findings need request, result and severity; Blue fixes and documents.
 - [ ] **Write the reports**: Security Design Report (8–12 pages), Attack Evidence Report, Red Team Penetration Test Report.
@@ -323,69 +323,70 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 
 Design, trade-offs, randomness/key inventory and the crypto review: **`docs/M1_security_notes.md`**.
 
-- [x] CSRF tokens on every state-changing form and the passkey API, plus an Origin check (`identity/csrf.py`).
-- [x] Rate limiting and temporary lockout on the **password** login, per email and per IP; registration capped per IP (`identity/throttle.py`).
-- [x] Password policy: 12–128 characters, common, personal-info and Have I Been Pwned checks (`identity/passwords.py`).
-- [x] Account enumeration removed: decoy flow on register, dummy hash on login, identical reset responses.
-- [x] Recovery codes for a lost passkey; forgot-password needs an emailed code **and** a recovery code (`identity/recovery.py`, `identity/reset.py`).
-- [x] HTTPS deployment profile: `APP_ENV=production` startup check, `python app.py --https` for local testing, HSTS and `__Host-` cookie tests.
-- [x] Impossible travel: IP changes logged per session; distant jumps flagged and the user emailed (`TRAVEL_ACTION=revoke` to end the session).
-- [x] Randomness sources and key handling documented; every crypto call reviewed (email-code HMAC now uses a derived sub-key).
-- [x] Confirmation-link expiry: N/A, there is no link; the 10-minute email-code expiry is documented instead.
+- [X] CSRF tokens on every state-changing form and the passkey API, plus an Origin check (`identity/csrf.py`).
+- [X] Rate limiting and temporary lockout on the **password** login, per email and per IP; registration capped per IP (`identity/throttle.py`).
+- [X] Password policy: 12–128 characters, common, personal-info and Have I Been Pwned checks (`identity/passwords.py`).
+- [X] Account enumeration removed: decoy flow on register, dummy hash on login, identical reset responses.
+- [X] Recovery codes for a lost passkey; forgot-password needs an emailed code **and** a recovery code (`identity/recovery.py`, `identity/reset.py`).
+- [X] HTTPS deployment profile: `APP_ENV=production` startup check, `python app.py --https` for local testing, HSTS and `__Host-` cookie tests.
+- [X] Impossible travel: IP changes logged per session; distant jumps flagged and the user emailed (`TRAVEL_ACTION=revoke` to end the session).
+- [X] Randomness sources and key handling documented; every crypto call reviewed (email-code HMAC now uses a derived sub-key).
+- [X] Confirmation-link expiry: N/A, there is no link; the 10-minute email-code expiry is documented instead.
 - [ ] Naive-vs-defended demo and saved evidence for each item above (README §7 rule).
 
 ### 7.3 M2 — catalogue, cart, injection and input validation
 
 Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests: `tests/test_m2_input_validation.py`.
 
-- [x] **Command injection / path traversal** documented as N/A, with AST code-scan tests and live traversal requests.
-- [x] **SSRF** documented as N/A (only Google and HIBP fixed https hosts); scan proves no outbound URL comes from the request.
-- [x] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
-- [x] Email-truncation test from the labs: 255-character address rejected, not silently truncated.
-- [x] Buffer overflow / off-by-one documented as N/A, with edge tests as evidence.
-- [x] Insecure-deserialization scan (no `pickle`/`yaml`); forged and tampered session cookies ignored.
-- [x] Log4Shell N/A note.
-- [x] **Found and fixed:** IDs above 2⁶³−1 crashed every `<int:>` route with a 500 (`converters.py`); `cart.update` accepted withdrawn products; `int()` accepted Unicode digits as quantities.
-- [x] Naive-vs-defended demos with saved evidence: transcripts + screenshots in `evidence/m2/` (command injection, path traversal, SSRF, quantity/price tampering, integer overflow before/after the fix).
+- [X] **Command injection / path traversal** documented as N/A, with AST code-scan tests and live traversal requests.
+- [X] **SSRF** documented as N/A (only Google and HIBP fixed https hosts); scan proves no outbound URL comes from the request.
+- [X] Bounds/regression tests: quantity 1–99, email length 254, huge numbers, LIKE wildcards `%`/`_`.
+- [X] Email-truncation test from the labs: 255-character address rejected, not silently truncated.
+- [X] Buffer overflow / off-by-one documented as N/A, with edge tests as evidence.
+- [X] Insecure-deserialization scan (no `pickle`/`yaml`); forged and tampered session cookies ignored.
+- [X] Log4Shell N/A note.
+- [X] **Found and fixed:** IDs above 2⁶³−1 crashed every `<int:>` route with a 500 (`converters.py`); `cart.update` accepted withdrawn products; `int()` accepted Unicode digits as quantities.
+- [X] Naive-vs-defended demos with saved evidence: transcripts + screenshots in `evidence/m2/` (command injection, path traversal, SSRF, quantity/price tampering, integer overflow before/after the fix).
 
 ### 7.4 M3 — commerce, admin, logging and business logic
 
-- [x] IDOR sweep: route ID matrix and horizontal/vertical access tests (`tests/test_m3_access_workflow.py`).
-- [x] Coupon abuse: one use per account, global use limit, no stacking, alternating-code and guessing-throttle tests (`tests/test_m3_coupons_races.py`).
-- [x] Race-condition tests on checkout: stock, credit and coupon under ten concurrent requests (`BEGIN IMMEDIATE`).
-- [x] Workflow-bypass tests: pending MFA, direct order confirmation and admin actions (`tests/test_m3_access_workflow.py`, `tests/test_mfa.py`).
-- [x] Admin **security log** page with event filtering and >5 failed-login/IP/5-minute alerts.
-- [x] Admin-action audit trail with before/after values and append-only database triggers.
-- [x] Help-desk identity recovery policy: no password/MFA bypass; self-service reset requires the verified email code and a recovery code (`docs/M3_helpdesk_policy.md`).
-- [x] Fault-injection tests: DB failure during checkout rolls back all order effects; mail failure during login leaves no session or unusable code and can be retried (`tests/test_m3_fault_injection.py`).
-- [x] **Bonus:** request-rate anomaly detection on login and checkout; checkout bursts are blocked, logged and highlighted (`identity/throttle.py`, `tests/test_m3_checkout_rate_limit.py`).
-- [x] M3 local request/result evidence captured in `evidence/m3/`; test-client transcripts do not claim per-request screenshots.
+- [X] IDOR sweep: route ID matrix and horizontal/vertical access tests (`tests/test_m3_access_workflow.py`).
+- [X] Coupon abuse: one use per account, global use limit, no stacking, alternating-code and guessing-throttle tests (`tests/test_m3_coupons_races.py`).
+- [X] Race-condition tests on checkout: stock, credit and coupon under ten concurrent requests (`BEGIN IMMEDIATE`).
+- [X] Workflow-bypass tests: pending MFA, direct order confirmation and admin actions (`tests/test_m3_access_workflow.py`, `tests/test_mfa.py`).
+- [X] Admin **security log** page with event filtering and >5 failed-login/IP/5-minute alerts.
+- [X] Admin-action audit trail with before/after values and append-only database triggers.
+- [X] Help-desk identity recovery policy: no password/MFA bypass; self-service reset requires the verified email code and a recovery code (`docs/M3_helpdesk_policy.md`).
+- [X] Fault-injection tests: DB failure during checkout rolls back all order effects; mail failure during login leaves no session or unusable code and can be retried (`tests/test_m3_fault_injection.py`).
+- [X] **Bonus:** request-rate anomaly detection on login and checkout; checkout bursts are blocked, logged and highlighted (`identity/throttle.py`, `tests/test_m3_checkout_rate_limit.py`).
+- [X] M3 local request/result evidence captured in `evidence/m3/`; test-client transcripts do not claim per-request screenshots.
 
 ### 7.5 M4 — supply chain, configuration, matrix and reports
 
-- [ ] Pin dependency versions **with hashes**, add `pip-audit`, publish an SBOM list, and remove unused packages (e.g. `flask-cors` is installed locally but not declared or used).
-- [ ] CI check for pinned dependencies and a **secret-scan** test (no hardcoded credentials in source).
-- [ ] Security misconfiguration review: remove/regenerate demo credentials for “production”, CORS stance, static/directory exposure check, debug off.
-- [ ] Software/data integrity notes for updates; review of every `session` write.
-- [ ] Lead the **Security Design Report** (threat model + full matrix); collect the Attack Evidence and Red Team reports.
-- [ ] Write the demo script and keep the README/TIMELINE updated after every PR.
+- [X] Pin dependency versions **with hashes**, add `pip-audit`, publish the dependency SBOM, and omit unused CORS packages. See `requirements*.txt`, `docs/sbom/`, and `.github/workflows/security.yml`.
+- [X] CI checks for hash-pinned dependencies and scans source for likely hardcoded secrets (`scripts/check_dependencies.py`, `scripts/secret_scan.py`). Local `pip-audit --strict` passed on the locked development environment on 22 Nov 2026; hosted CI execution is pending.
+- [X] Review production misconfiguration: the seed/reset path is blocked in production, CORS is not enabled, static serving is framework-managed, and debug is off. See `docs/M4_security_design_report.md`.
+- [X] Document software/data update integrity and review all protected-app session writes in the M4 Security Design Report.
+- [X] Write the Security Design Report, full Security Coverage Matrix, and Attack Evidence Report (`docs/security_coverage_matrix.md`, `docs/M4_*_report.md`). The Red Team report remains a fill-in template until the six-person exercise occurs.
+- [ ] Run the six-person Red/Blue exercise and replace `docs/M4_red_team_report.md` with actual findings, fixes, and retest evidence.
+- [X] Prepare a 12-minute demo script (`docs/M4_demo_script.md`); refresh project status after each integration review.
 
 ---
 
 ## 8. Course deliverables and deadlines
 
-| Deliverable | Owner | Status |
-|---|---|---|
-| Source in Git, meaningful commits from every member | all | ✅ repo not created yet |
-| README: setup, test accounts, one-page architecture | M4 | ✅ this file |
-| Security Coverage Matrix | all, each owns their rows | 🟡 M3 complete; remaining course-wide rows/reports are pending |
-| Naive-vs-defended demo for every topic | each topic owner | 🟡 `naive/` app exists; per-topic evidence pending |
-| Self-test with lab tools + kept evidence | all | ❌ |
-| Red Team vs Blue Team exercise + findings report | 3 Red / 3 Blue | ❌ |
-| Security Design Report (8–12 pages) | M4 lead, all contribute | ❌ |
-| Attack Evidence Report | all | ❌ |
-| Red Team Penetration Test Report | Red members | ❌ |
-| Live demo (10–15 min) + individual Q&A | all | ❌ |
+| Deliverable                                         | Owner                     | Status                                                                                                    |
+| --------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Source in Git, meaningful commits from every member | all                       | ✅ repo not created yet                                                                                   |
+| README: setup, test accounts, one-page architecture | M4                        | ✅ this file                                                                                              |
+| Security Coverage Matrix                            | all, each owns their rows | 🟡 consolidated matrix drafted; per-topic course demos/evidence still have gaps                           |
+| Naive-vs-defended demo for every topic              | each topic owner          | 🟡 `naive/` app exists; per-topic evidence pending                                                      |
+| Self-test with lab tools + kept evidence            | all                       | ❌                                                                                                        |
+| Red Team vs Blue Team exercise + findings report    | 3 Red / 3 Blue            | ❌                                                                                                        |
+| Security Design Report                              | M4 lead, all contribute   | 🟡 draft in `docs/M4_security_design_report.md`; confirm team/instructor details and final layout       |
+| Attack Evidence Report                              | all                       | 🟡 evidence index in `docs/M4_attack_evidence_report.md`; M1 evidence and current rerun outputs pending |
+| Red Team Penetration Test Report                    | Red members               | ❌ exercise not run; template in `docs/M4_red_team_report.md`                                           |
+| Live demo (10–15 min) + individual Q&A             | all                       | 🟡 script in `docs/M4_demo_script.md`; rehearsal and individual Q&A pending                             |
 
 **Deadlines from the brief:** Week 9 Phase 1 (requirements, design, threat model, first defended version) → Week 10 Phase 1 discussion (5 marks) → Week 14 Phase 2 (15 marks: complete site, matrix, reports, Red Team, demo).
 
@@ -408,7 +409,7 @@ Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests:
 ## 10. Tests
 
 ```bash
-pip install -r requirements-dev.txt      # once
+python -m pip install --require-hashes -r requirements-dev.txt  # once
 python tests/smoke_test.py               # 44  features end to end
 python tests/test_checkout_transaction.py # checkout re-reads price inside transaction
 python tests/test_m3_access_workflow.py   # IDOR, admin authorization, pending MFA
@@ -426,6 +427,8 @@ python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live paylo
 python tests/test_mailer.py              # 30  .env, real TLS SMTP, failures
 python tests/test_m2_input_validation.py # 51  cmd injection, traversal, SSRF, deserialization scans; bounds
 ```
+
+Dependencies are locked with hashes. For a clean installation use `python -m pip install --require-hashes -r requirements.txt` (runtime) or `python -m pip install --require-hashes -r requirements-dev.txt` (runtime plus development tools). The `.in` files are the editable version constraints; regenerate locks with `pip-compile --generate-hashes --output-file requirements.txt requirements.in` and `pip-compile --allow-unsafe --generate-hashes --output-file requirements-dev.txt requirements-dev.in`. Run `python scripts/check_dependencies.py`, `python scripts/secret_scan.py`, and `python -m pip_audit --strict`. Update the SBOM in `docs/sbom/` whenever the runtime lock changes.
 
 No server needed; suites use the Flask test client and temporary databases. The SQLi/XSS static scan covers root and feature-package `.py` files but deliberately skips `tests/` and `naive/`, so the vulnerable demo cannot weaken the real checks.
 
@@ -450,7 +453,6 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 ### Belal
 
 - **Application and baseline defenses:** protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
-
 - **Google login troubleshooting and fix:** inspected OAuth callback and audit logs. The token exchange succeeded, but Google ID-token verification rejected the `iat` as `token_issued_in_future`; the local clock was about two seconds behind Google's HTTP date and the verifier allowed zero skew. Added a 60-second `ID_TOKEN_CLOCK_SKEW_SECONDS` tolerance without disabling signature, issuer, audience, expiry, state, nonce, or MFA checks.
 - **Diagnostics and verification:** added stage-specific safe OAuth diagnostics to the server log and `security_events.detail`; provider error codes/statuses and known ID-token error categories are recorded without tokens, authorization codes, or secrets. Used the HTTPS profile with the exact `localhost` callback and secure cookies. Two end-to-end Google logins then succeeded: one with passkey MFA and one with email MFA; `tests/test_google.py` passes all 51 checks.
 - **Enabled/disabled settings:** local test used `python app.py --https`, `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `WEBAUTHN_ORIGIN=https://localhost:5000`, and `SESSION_COOKIE_SECURE=1`. Debug mode remained off; no token/MFA checks or Google Cloud settings were disabled/changed. Windows Time was found stopped but was not reconfigured. The temporary server was stopped after verification.
@@ -469,8 +471,7 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 ### Mohamed Ashraf
 
 - **Application and baseline defenses:**
-Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo.
-
+  Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/` demo.
 - **Storefront refresh:** replaced the basic catalogue view with a more structured shop hero, search and category filters, accessible product cards, category artwork, improved empty states, and an expanded product-detail layout. Updated the shared header/footer and added responsive CSS for mobile, tablet, and desktop.
 - **Password compatibility:** added `identity/password_hash.py` as the shared hashing wrapper. The app now uses scrypt when `hashlib.scrypt` is available and falls back to salted PBKDF2-SHA256 with 600,000 iterations. All password, MFA, recovery, reset, account, Google-login, and database seed paths use the wrapper.
 - **Server improvements:** added `--port` support to `app.py`, allowing the development server port to be overridden while keeping port 5000 as the default.
@@ -478,6 +479,7 @@ Built out the SecureShop Flask/SQLite store, its deliberately vulnerable `naive/
 - **UI development guidance:** added `AGENTS.md`, the DMCTN Cursor Taste Gate, and brand, redesign, and taste skill documents. These files require design-read, responsive, accessibility, and anti-generic-AI checks before frontend implementation.
 - **Documentation cleanup:** converted the non-English instructional prose in the Cursor rule, prompt example, and UI skill documents to English while preserving technical names, routes, and commands.
 - **M3 security hardening, tests, and evidence:**
+
   - Hardened checkout, coupon handling, MFA workflows, and admin access; added transactional checks, audit logging, and checkout-burst controls.
   - Added tests for IDOR, coupon reuse/stacking and races, concurrent checkout, MFA workflows, admin auditing, and rollback/failure handling.
   - Added the M3 security coverage matrix and help-desk recovery policy; updated the README and project summary with M3 status.

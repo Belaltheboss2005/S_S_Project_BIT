@@ -1,0 +1,6 @@
+# Direct runtime dependencies. Resolve and hash-lock with:
+# pip-compile --generate-hashes --output-file requirements.txt requirements.in
+Flask>=3.0
+webauthn>=2.0
+requests>=2.31
+google-auth>=2.30

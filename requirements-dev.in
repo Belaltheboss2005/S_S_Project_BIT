@@ -1,0 +1,5 @@
+-r requirements.txt
+aiosmtpd>=1.4
+pip-audit>=2.7
+pip==26.3
+setuptools>=84.1.0

@@ -392,18 +392,8 @@ project-wide test suite was not run. No commit was created; changes remain on
 
 ### M4 — supply chain and course deliverables
 
-- Pin dependencies with hashes.
-- Add `pip-audit`.
-- Publish an SBOM or dependency inventory.
-- Remove unused packages.
-- Add CI dependency and secret-scanning checks.
-- Review production misconfiguration, demo credentials, CORS, static exposure, and debug settings.
-- Review software-update integrity and every session-state write.
-- Create the Security Coverage Matrix.
-- Write the Security Design Report.
-- Write the Attack Evidence Report.
-- Write the Red Team Penetration Test Report.
-- Prepare the 10–15 minute live demo and individual Q&A notes.
+- **Implemented in the M4 snapshot:** hash-locked runtime/dev dependency files, `pip-audit` CI step, SPDX runtime inventory, dependency pin and source-secret checks, production reset/seed guard, misconfiguration/session review, consolidated Security Coverage Matrix, Security Design and Attack Evidence report drafts, and 12-minute demo script. The local hash-enforced installation succeeded, the secret scan and lock checks passed, and `pip-audit --strict` reported no known vulnerabilities on 22 Nov 2026.
+- **Still requires team execution:** run hosted CI, confirm the final production deployment, capture any missing M1 naive-vs-defended evidence, assign the six Red/Blue roles, conduct the exercise, and replace the Red Team report template with actual findings and retests.
 
 ### Evidence still needed
 

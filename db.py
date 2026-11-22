@@ -21,13 +21,16 @@ def close_db(_exc=None):
         db.close()
 
 
-def init_db():
+def init_db(seed_demo=True):
     path = current_app.config["DATABASE"]
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     db = get_db()
     with current_app.open_resource("schema.sql") as f:
         db.executescript(f.read().decode("utf-8"))
-    seed(db)
+    if seed_demo:
+        if current_app.config.get("APP_ENV") == "production":
+            raise RuntimeError("Refusing to add demo accounts in production.")
+        seed(db)
     db.commit()
 
 
@@ -290,6 +293,8 @@ def migrate_auth_schema():
 
 
 def prepare_database(app, reset=False):
+    if reset and app.config.get("APP_ENV") == "production":
+        raise RuntimeError("Refusing to reset or seed the production database.")
     with app.app_context():
         if reset:
             app.logger.warning("--rb requested: dropping and recreating the database.")
@@ -298,7 +303,7 @@ def prepare_database(app, reset=False):
 
         path = current_app.config["DATABASE"]
         if not os.path.exists(path):
-            init_db()
+            init_db(seed_demo=app.config.get("APP_ENV") != "production")
             return
 
         existing_table = get_db().execute(
@@ -306,7 +311,7 @@ def prepare_database(app, reset=False):
             "AND name NOT LIKE 'sqlite_%' LIMIT 1"
         ).fetchone()
         if existing_table is None:
-            init_db()
+            init_db(seed_demo=app.config.get("APP_ENV") != "production")
         else:
             migrate_auth_schema()
 
@@ -344,6 +349,9 @@ def seed(db):
 @click.command("init-db")
 def init_db_command():
     """Drop and recreate all tables, then load demo data."""
+    from flask import current_app
+    if current_app.config.get("APP_ENV") == "production":
+        raise click.ClickException("init-db is disabled in production; it deletes data and creates published demo accounts.")
     init_db()
     click.echo("Database reset and reinitialized; all existing data was deleted.")
 

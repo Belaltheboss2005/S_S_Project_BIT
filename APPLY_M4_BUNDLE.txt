@@ -1,0 +1,9 @@
+SecureShop M4 update bundle
+
+This bundle contains only the files changed or added for the M4 checklist. Extract its contents into the root of D:\Level4\SoftwaareSecurity\Project\S_S_Project_BIT and review the resulting Git diff before committing.
+
+Implemented: hash-locked runtime and development dependencies, dependency/secret/SBOM CI checks, production schema initialization without seeded demo users, reset/seed production guard, consolidated security coverage matrix, design and attack evidence report drafts, SPDX runtime SBOM, session/configuration review, and demo script.
+
+The Red/Blue exercise has not been performed. docs/M4_red_team_report.md is a template and must be completed from a real six-person exercise. Hosted GitHub Actions execution and a production deployment scan are also pending.
+
+Local checks run on 22 Nov 2026: dependency pin/hash check, source secret scan, SBOM consistency check, syntax compilation, diff whitespace check, hash-enforced dev dependency install, and pip-audit --strict (no known vulnerabilities). The project test suites were not run in this task.

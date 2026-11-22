@@ -5,3 +5,5 @@ instance/
 .env
 venv/
 .venv/
+.venv-*/
+__sbom__/

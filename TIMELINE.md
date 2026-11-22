@@ -23,7 +23,7 @@ Rules so Git history is meaningful for grading (every member needs real commits)
 | **M1** | Foundation, accounts, sessions | root: `app.py`, `config.py`, `db.py`, `schema.sql`, `requirements*.txt`, `.gitignore`; `identity/` (`sessions.py`, `auth.py`, `account.py`, `mfa.py`, `google_login.py`); `services/mailer.py`; templates: `base.html`, `register.html`, `confirm_sent.html`, `login.html`, `account.html`, `error.html`, `static/style.css` |
 | **M2** | Catalogue and cart | `catalog/catalog.py`, `cart/cart.py`, templates: `index.html`, `product.html`, `cart.html` |
 | **M3** | Coupons, checkout, orders | `commerce/marketing.py`, `commerce/orders.py`, `identity/passkeys.py`, `static/js/passkey.js`, `templates/mfa_passkey.html`, templates: `newsletter.html`, `checkout.html`, `order.html`, `orders.html` |
-| **M4** | Admin, docs, tests | `administration/admin.py`, `templates/admin/*` (5 files), `tests/*`, `README.md`, `TIMELINE.md`; `naive/` demo twin |
+| **M4** | Admin, docs, tests, supply chain and reports | `administration/admin.py`, `templates/admin/*`, `tests/*`, `README.md`, `TIMELINE.md`, dependency locks, CI and security reports |
 
 ## Push schedule
 
@@ -118,6 +118,8 @@ Suggested owners; adjust in the first team meeting. Each item is its own small c
 | **M2** | command injection / path traversal / SSRF evidence and code-scan tests, input-validation and bounds tests |
 | **M3** | IDOR and access-control sweep, coupon abuse and race-condition tests, admin security-log page and alerts, exceptional-condition (fault injection) tests |
 | **M4** | supply chain (pinning, audit, SBOM), misconfiguration review, Security Coverage Matrix, Security Design Report, Attack Evidence Report, Red Team report, demo script |
+
+M4 implementation snapshot (22 Nov 2026): hash-locked requirements and CI checks, source secret scan, dependency inventory, production reset guard, consolidated matrix, design/evidence report drafts, and demo script are present. The M4 Red Team report is a template until the required six-person exercise is run; CI/audit and live deployment checks must be recorded by the team.
 
 ## Integration checkpoints
 
