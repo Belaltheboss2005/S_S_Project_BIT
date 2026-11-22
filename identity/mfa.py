@@ -137,8 +137,9 @@ def _decoy_page(entry):
                 flash("Too many failed attempts. Please try again in 15 minutes.", "error")
                 return redirect(url_for("auth.login"))
             flash("That code is wrong or expired.", "error")
-    owner = _active_user(entry.get("uid")) if entry.get("uid") else None
-    masked = mask_email(owner["email"]) if owner else "***"
+    masked = entry.get("masked", "***")
+    if not isinstance(masked, str):
+        masked = "***"
     return render_template("mfa_email.html", mode="setup", masked=masked)
 
 

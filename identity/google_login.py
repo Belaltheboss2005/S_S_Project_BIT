@@ -203,6 +203,10 @@ def resolve_user(sub, email):
                 "UPDATE users SET password_hash = ?, confirmed = 1,"
                 " mfa_method = NULL, auth_provider = 'google', google_sub = ? WHERE id = ?",
                 (generate_password_hash(secrets.token_urlsafe(48)), sub, user["id"]))
+            db.execute(
+                "DELETE FROM auth_challenges WHERE user_id = ? AND kind = 'login'",
+                (user["id"],),
+            )
             db.execute("DELETE FROM passkeys WHERE user_id = ?", (user["id"],))
             sessions.revoke_all_for_user(user["id"], reason="google_takeover_of_unconfirmed")
             sessions.log_event("google_claimed_unconfirmed", user["id"])

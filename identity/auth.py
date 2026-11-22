@@ -142,6 +142,10 @@ def register():
                     # so a squatter learns nothing and the real owner is not locked out.
                     db.execute("UPDATE users SET username = ?, password_hash = ?, mfa_method = NULL WHERE id = ?",
                                (username, hashed, existing["id"]))
+                    db.execute(
+                        "DELETE FROM auth_challenges WHERE user_id = ? AND kind = 'login'",
+                        (existing["id"],),
+                    )
                     db.execute("DELETE FROM passkeys WHERE user_id = ?", (existing["id"],))
                     db.execute("DELETE FROM email_codes WHERE user_id = ?", (existing["id"],))
                     user_id = existing["id"]
@@ -157,7 +161,12 @@ def register():
                 # the real owner is emailed a notice instead of a code (see mfa.py "decoy").
                 sessions.log_event("register_existing_email", existing["id"] if existing else None)
                 challenges.clear()
-                session["decoy"] = {"uid": existing["id"] if existing else None, "ts": int(time.time())}
+                from identity.mfa import mask_email  # local import: mfa imports this module
+                session["decoy"] = {
+                    "uid": existing["id"] if existing else None,
+                    "ts": int(time.time()),
+                    "masked": mask_email(email),
+                }
                 flash(REGISTER_MESSAGE, "info")
                 return redirect(url_for("mfa.gate"))
             else:
@@ -176,8 +185,11 @@ def register():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()[:254]
-        password = request.form.get("password", "")[:current_app.config["PASSWORD_MAX_LENGTH"]]
+        submitted_email = request.form.get("email", "").strip().lower()
+        submitted_password = request.form.get("password", "")
+        password_limit = current_app.config["PASSWORD_MAX_LENGTH"]
+        too_long = len(submitted_email) > 254 or len(submitted_password) > password_limit
+        email = submitted_email[:254]
         blocked = throttle.login_blocked(email)
         if blocked:
             # Checked BEFORE the password, so a locked address gives no oracle at all. Same message
@@ -189,7 +201,10 @@ def login():
             "SELECT * FROM users WHERE email = ?", (email,)
         ).fetchone()
 
-        password_ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
+        password_ok = check_password_hash(
+            user["password_hash"] if user else _DUMMY_HASH,
+            submitted_password[:password_limit],
+        ) and not too_long
         if user is None or not password_ok:
             sessions.log_event("login_failed", user["id"] if user else None, throttle.email_key(email))
             flash("Incorrect email or password.", "error")
@@ -198,6 +213,7 @@ def login():
         else:
             # Password is correct, but the user is NOT logged in yet: park them in a "pending"
             # state that only unlocks the second-factor pages (see mfa.py).
+            sessions.log_event("login_password_ok", user["id"], throttle.email_key(email))
             challenges.clear()
             challenges.create(user["id"], "login")
             if user["mfa_method"] == "email":

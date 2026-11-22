@@ -39,6 +39,10 @@ def profile():
             else:
                 db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                            (generate_password_hash(new), g.user["id"]))
+                db.execute(
+                    "DELETE FROM auth_challenges WHERE user_id = ? AND kind = 'login'",
+                    (g.user["id"],),
+                )
                 db.commit()
                 # A changed password must kill every other login, including a thief's.
                 sessions.revoke_all_for_user(g.user["id"], except_id=g.auth_session["id"],

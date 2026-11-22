@@ -369,4 +369,123 @@ check("HTTPS: login cookie uses the __Host- prefix with Secure, HttpOnly, SameSi
       cookie is not None and cookie.secure and cookie.http_only and cookie.same_site == "Strict")
 check("HTTPS: no cookie named plain 'sid' in production", c2.get_cookie("sid") is None)
 
+# ============================================================================ 9. M1 logic fixes ported onto the M3 challenge flow
+
+# A correct password resets only the per-email failure count; the per-IP spray count remains.
+app = make_app()
+IP_RESET = {"REMOTE_ADDR": "192.0.2.90"}
+c = app.test_client()
+for i in range(4):
+    c.post("/login", data={"email": USER, "password": f"typo-{i}"}, environ_overrides=IP_RESET)
+c.post("/login", data={"email": USER, "password": PW}, environ_overrides=IP_RESET)
+c.post("/login", data={"email": USER, "password": "one-more-typo"}, environ_overrides=IP_RESET)
+r = c.post("/login", data={"email": USER, "password": PW}, environ_overrides=IP_RESET)
+check("regression: one typo after a correct password does not inherit earlier failures",
+      r.status_code == 302)
+for i in range(5):
+    c.post("/login", data={"email": USER, "password": f"guess-{i}"}, environ_overrides=IP_RESET)
+check("regression: failures after the latest correct password still trigger account lockout",
+      c.post("/login", data={"email": USER, "password": PW},
+             environ_overrides=IP_RESET).status_code == 429)
+
+app = make_app()
+IP_SPRAY = {"REMOTE_ADDR": "192.0.2.91"}
+for i in range(19):
+    app.test_client().post("/login", data={"email": f"spray{i}@x.io", "password": "wrong"},
+                           environ_overrides=IP_SPRAY)
+check("regression: a successful password does not reset the per-IP spray counter",
+      app.test_client().post("/login", data={"email": USER, "password": PW},
+                             environ_overrides=IP_SPRAY).status_code == 302)
+app.test_client().post("/login", data={"email": "last-spray@x.io", "password": "wrong"},
+                       environ_overrides=IP_SPRAY)
+check("regression: the IP remains blocked after its owner logs in successfully",
+      app.test_client().post(
+          "/login", data={"email": "admin@secureshop.local", "password": "Admin#12345"},
+          environ_overrides=IP_SPRAY,
+      ).status_code == 429)
+
+# Do not let truncation turn an overlong password/email into a valid credential.
+app = make_app()
+long_pw = "Qx7-" + "vT9k" * 31
+owner = full_login(app, USER, PW)
+owner.post("/account/", data={
+    "action": "password", "current_password": PW, "new_password": long_pw,
+})
+r = app.test_client().post(
+    "/login", data={"email": USER, "password": long_pw + "WRONG-EXTRA"},
+)
+check("regression: an overlong password that begins with the correct password is refused",
+      b"Incorrect email or password" in r.data)
+check("regression: the exact maximum-length password still works",
+      app.test_client().post("/login", data={"email": USER, "password": long_pw}).status_code == 302)
+
+app = make_app()
+long_email = "a" * 249 + "@x.io"
+assert len(long_email) == 254
+raw(app, "UPDATE users SET email = ? WHERE email = ?", (long_email, USER))
+r = app.test_client().post(
+    "/login", data={"email": long_email + "x", "password": PW},
+)
+check("regression: an overlong email is refused instead of being truncated to a match",
+      b"Incorrect email or password" in r.data)
+
+# A disabled account's decoy page must use the address typed by the visitor, not account state.
+app = make_app()
+raw(app, "UPDATE users SET active = 0 WHERE email = ?", (USER,))
+decoy_client = app.test_client()
+decoy_client.post("/register", data={
+    "email": USER, "username": "probe1", "password": "Long-enough-pw-1",
+})
+decoy_page = decoy_client.get("/mfa/setup/confirm").get_data(as_text=True)
+check("regression: a disabled account's decoy masks the entered email consistently",
+      "u***@secureshop.local" in decoy_page)
+
+# Password changes and resets invalidate outstanding server-side MFA login challenges.
+app = make_app()
+owner = full_login(app, USER, PW)
+pending_login = app.test_client()
+pending_login.post("/login", data={"email": USER, "password": PW})
+old_login_code = last_code(app, USER)
+owner.post("/account/", data={
+    "action": "password", "current_password": PW, "new_password": "Changed-pass-2026",
+})
+r = pending_login.post("/mfa/verify/email", data={"code": old_login_code})
+check("regression: changing a password invalidates an already-pending MFA login",
+      r.status_code == 403 and pending_login.get("/orders").status_code == 302)
+
+app = make_app()
+owner = full_login(app, USER, PW)
+codes_page = owner.post("/account/", data={"action": "recovery_codes", "password": PW})
+recovery_codes = re.findall(r"<code>([A-Z0-9]{5}-[A-Z0-9]{5})</code>",
+                            codes_page.get_data(as_text=True))
+pending_login = app.test_client()
+pending_login.post("/login", data={"email": USER, "password": PW})
+old_login_code = last_code(app, USER)
+reset_client = app.test_client()
+reset_client.post("/reset/", data={"email": USER})
+reset_client.post("/reset/verify", data={"code": last_code(app, USER)})
+reset_client.post("/reset/new", data={
+    "recovery_code": recovery_codes[0], "new_password": "After-reset-pw-88",
+})
+r = pending_login.post("/mfa/verify/email", data={"code": old_login_code})
+check("regression: resetting a password invalidates an already-pending MFA login",
+      r.status_code == 403 and pending_login.get("/orders").status_code == 302)
+
+# CSRF refusals explain the reason, including for JSON clients.
+app = make_app(CSRF_ENABLED=True)
+csrf_client = app.test_client()
+r = csrf_client.post("/login", data={"email": USER, "password": PW})
+check("regression: a missing CSRF token explains that the form expired",
+      r.status_code == 400 and b"This form has expired" in r.data)
+token = token_of(csrf_client)
+r = csrf_client.post(
+    "/login", data={"email": USER, "password": PW, "csrf_token": token},
+    headers={"Origin": "https://evil.example"},
+)
+check("regression: a foreign Origin explains why the request was blocked",
+      r.status_code == 400 and b"came from another website" in r.data)
+r = csrf_client.post("/mfa/passkey/auth/options", json={}, headers={"X-Requested-With": "fetch"})
+check("regression: JSON CSRF failures receive JSON errors",
+      r.status_code == 400 and r.is_json)
+
 t.finish()

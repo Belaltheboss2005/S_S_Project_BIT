@@ -265,7 +265,11 @@ app = make_app(**CFG)
 atk = app.test_client()
 atk.post("/register", data={"email": "victim@gmail.com", "username": "attacker", "password": "Sneaky-pass-901"})
 check("attacker pre-registered the victim's address (unconfirmed)", row(app, "SELECT confirmed FROM users WHERE email='victim@gmail.com'")[0]["confirmed"] == 0)
+stale_login = app.test_client()
+stale_login.post("/login", data={"email": "victim@gmail.com", "password": "Sneaky-pass-901"})
 c, r, _ = sign_in(app, sub="g-victim", email="victim@gmail.com")
+check("Google takeover invalidates a pending local-password MFA challenge",
+      stale_login.get("/mfa/").status_code == 302)
 complete_google_mfa(app, c, "victim@gmail.com")
 u = row(app, "SELECT * FROM users WHERE email='victim@gmail.com'")[0]
 check("real owner completes local MFA and gets the account", c.get("/orders").status_code == 200 and u["confirmed"] == 1)

@@ -210,9 +210,13 @@ check("passkey signup: not confirmed or logged in until the passkey exists",
 app = make_app()
 squat = app.test_client()
 squat.post("/register", data={"email": "owner@x.co", "username": "squatter", "password": "SquatterPw1!"})
+old_pending = app.test_client()
+old_pending.post("/login", data={"email": "owner@x.co", "password": "SquatterPw1!"})
 owner = app.test_client()
 r = owner.post("/register", data={"email": "owner@x.co", "username": "realowner", "password": "Real-person-pw-77"})
 check("real owner can still register an address a squatter reserved", r.status_code == 302 and "/mfa" in r.headers["Location"])
+check("re-registering an unconfirmed account invalidates its old MFA challenge",
+      old_pending.get("/mfa/").status_code == 302)
 check("the squatter's password stopped working", b"Incorrect" in app.test_client().post("/login", data={"email": "owner@x.co", "password": "SquatterPw1!"}).data)
 owner.post("/mfa/setup/start", data={"method": "email"})
 owner.post("/mfa/setup/confirm", data={"code": last_code(app, "owner@x.co")})

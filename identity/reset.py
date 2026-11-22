@@ -148,6 +148,10 @@ def new_password():
             db = get_db()
             db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), user["id"]))
             db.execute("UPDATE email_codes SET used = 1 WHERE user_id = ?", (user["id"],))
+            db.execute(
+                "DELETE FROM auth_challenges WHERE user_id = ? AND kind = 'login'",
+                (user["id"],),
+            )
             db.commit()
             sessions.revoke_all_for_user(user["id"], reason="password_reset")
             sessions.log_event("password_reset", user["id"])

@@ -32,9 +32,16 @@ def login_blocked(email):
     """Why the password step must be refused right now ('account' or 'ip'), or None."""
     cfg = current_app.config
     db = get_db()
+    last_ok = db.execute(
+        "SELECT COALESCE(MAX(id), 0) AS id FROM security_events"
+        " WHERE event = 'login_password_ok' AND detail = ?",
+        (email_key(email),),
+    ).fetchone()["id"]
     per_email = db.execute(
-        "SELECT COUNT(*) AS c FROM security_events WHERE ts >= ? AND event = 'login_failed' AND detail = ?",
-        (_since(), email_key(email))).fetchone()["c"]
+        "SELECT COUNT(*) AS c FROM security_events"
+        " WHERE ts >= ? AND id > ? AND event = 'login_failed' AND detail = ?",
+        (_since(), last_ok, email_key(email)),
+    ).fetchone()["c"]
     if per_email >= cfg["LOGIN_MAX_FAILS"]:
         return "account"
     per_ip = db.execute(

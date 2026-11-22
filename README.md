@@ -273,10 +273,10 @@ These rows seed the **Security Coverage Matrix** (section 8). “Partial” mean
 | 17 | Mail credential theft / downgrade | TLS before AUTH, certificate + hostname verified, no password over plaintext to remote host | `services/mailer.py` | `test_mailer.py` against real TLS SMTP |
 | 18 | Email address squatting | Unproven address can be re-registered; squatter's credentials/codes wiped | `identity/auth.py` | `test_mfa.py` §13 |
 | 19 | Mail outage | Friendly failure, no unusable code left, immediate retry, failure audited | `identity/mfa.py`, `services/mailer.py` | `test_mfa.py`, `test_mailer.py` |
-| 20 | CSRF | Per-session token on every POST form and the passkey API, Origin check, rotation at login/logout | `identity/csrf.py`, templates, `static/js/passkey.js` | `test_m1_hardening.py` §1 |
-| 21 | Password brute force / stuffing / spraying | 5 fails per email and 20 per IP in 15 min, checked before the password; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2 |
+| 20 | CSRF | Per-session token on every POST form and the passkey API, Origin check, rotation at login/logout, explanatory HTML/JSON errors | `identity/csrf.py`, templates, `static/js/passkey.js` | `test_m1_hardening.py` §1, §9 |
+| 21 | Password brute force / stuffing / spraying | 5 fails per email since the last correct password and 20 per IP in 15 min; successful password does not reset IP spray count; registration capped per IP | `identity/throttle.py` | `test_m1_hardening.py` §2, §9 |
 | 22 | Weak / breached passwords | 12–128 chars, no composition rules, common list, personal info, HIBP k-anonymity | `identity/passwords.py` | `test_m1_hardening.py` §3 |
-| 23 | Account enumeration | Decoy flow for taken emails, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §6 |
+| 23 | Account enumeration | Decoy flow masks the visitor's entered address, dummy hash for unknown logins, identical reset responses | `identity/auth.py`, `identity/mfa.py`, `identity/reset.py` | `test_m1_hardening.py` §4, §9 |
 | 24 | Lost second factor / help-desk social engineering | Single-use salted recovery-code hashes, shown once; reset needs email code + recovery code | `identity/recovery.py`, `identity/reset.py` | `test_m1_hardening.py` §5–6 |
 | 25 | Session used from far away (impossible travel) | IP changes logged; distant jump within 10 min flagged and the user emailed; optional revoke | `identity/sessions.py` | `test_m1_hardening.py` §7 |
 | 26 | Insecure deployment | `APP_ENV=production` startup check; HTTPS profile with `__Host-` cookie and HSTS | `config.py`, `app.py` | `test_m1_hardening.py` §8 |
@@ -408,8 +408,8 @@ python tests/test_m3_checkout_rate_limit.py # checkout burst limits and admin al
 python tests/test_m3_fault_injection.py   # rollback and mail-retry behavior
 python evidence/m3/capture.py             # local naive-vs-defended transcripts
 python tests/test_sessions.py            # sessions, legacy schema upgrades, row preservation, --rb reset
-python tests/test_m1_hardening.py        # 95  CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
-python tests/test_mfa.py                 # 58  pending login, codes, squatting, lockout, mail failure
+python tests/test_m1_hardening.py        # 108 CSRF, lockout, password policy, enumeration, recovery, reset, travel, HTTPS
+python tests/test_mfa.py                 # 61  pending login, codes, squatting, lockout, mail failure
 python tests/test_passkeys.py            # 35  WebAuthn: phishing, replay, clone, wrong user
 python tests/test_google.py              # state/nonce/PKCE, linking, local MFA, pre-hijack
 python tests/test_injection_xss.py       # 45  SQLi/XSS static scan + live payloads + CSP
@@ -442,9 +442,10 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 - **Application and baseline defenses:** protections for SQL injection, XSS, and server-side session tokens; added Google sign-in, email MFA, and passkeys.
 
 - **Google login troubleshooting and fix:** inspected OAuth callback and audit logs. The token exchange succeeded, but Google ID-token verification rejected the `iat` as `token_issued_in_future`; the local clock was about two seconds behind Google's HTTP date and the verifier allowed zero skew. Added a 60-second `ID_TOKEN_CLOCK_SKEW_SECONDS` tolerance without disabling signature, issuer, audience, expiry, state, nonce, or MFA checks.
-- **Diagnostics and verification:** added stage-specific safe OAuth diagnostics to the server log and `security_events.detail`; provider error codes/statuses and known ID-token error categories are recorded without tokens, authorization codes, or secrets. Used the HTTPS profile with the exact `localhost` callback and secure cookies. Two end-to-end Google logins then succeeded: one with passkey MFA and one with email MFA; `tests/test_google.py` passes all 50 checks.
+- **Diagnostics and verification:** added stage-specific safe OAuth diagnostics to the server log and `security_events.detail`; provider error codes/statuses and known ID-token error categories are recorded without tokens, authorization codes, or secrets. Used the HTTPS profile with the exact `localhost` callback and secure cookies. Two end-to-end Google logins then succeeded: one with passkey MFA and one with email MFA; `tests/test_google.py` passes all 51 checks.
 - **Enabled/disabled settings:** local test used `python app.py --https`, `GOOGLE_REDIRECT_URI=https://localhost:5000/auth/google/callback`, `WEBAUTHN_ORIGIN=https://localhost:5000`, and `SESSION_COOKIE_SECURE=1`. Debug mode remained off; no token/MFA checks or Google Cloud settings were disabled/changed. Windows Time was found stopped but was not reconfigured. The temporary server was stopped after verification.
 - **Database upgrades and reset:** startup now checks for known older auth/session/M3 schema and applies safe, row-preserving updates. Fresh and reset databases are built from `schema.sql`. `python app.py --rb` explicitly drops and reseeds the database; it is destructive.
+- **Selected M1 fixes ported to M3:** retained database-backed MFA challenges and checkout throttling; reset per-email login failures after a correct password without resetting the per-IP spray count; reject overlong login credentials; invalidate pending MFA logins after password changes/resets; mask the entered email in registration decoys; and return explanatory CSRF errors. No schema change was needed.
 
 ### John
 
