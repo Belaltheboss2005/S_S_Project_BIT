@@ -7,8 +7,8 @@
 | Secure app              | `python app.py` → [http://localhost:5000](http://localhost:5000)                                                   |
 | Naive (vulnerable) demo | `python naive/app.py` → [http://127.0.0.1:5001](http://127.0.0.1:5001)                                             |
 | Tests                   | Isolated Flask test suites; see section 10                                                                           |
-| Branch                  | `main` — M4 changes are uncommitted in this working copy                                                          |
-| Current state           | M3 defenses and local evidence are present; M4 supply-chain controls, matrix, and report drafts are in this snapshot |
+| Branch                  | `main` — M4 has committed and synced with `origin/main`                                             |
+| Current state           | M3 defenses and local evidence are present; M4 supply-chain controls and report drafts are committed; hosted CI and the team exercise remain pending |
 
 > **Read this first:** section **7. Work left — team checklist** is the action list for the team. Every completed item needs a Coverage Matrix row, a naive-vs-defended demo and evidence before it can be ticked.
 
@@ -43,8 +43,8 @@ The M1 authentication fixes preserve M3's database-backed MFA challenges and che
 | Core security                 | ✅ / 🟡           | SQLi, XSS, CSRF, sessions, MFA, OAuth, pricing, lockout, password policy and enumeration are defended; see section 6 |
 | Automated tests               | ✅                | Isolated suites cover core defenses and M3 cases; `schema.sql` is the canonical database definition                |
 | Naive vulnerable twin         | ✅ Done           | `naive/` app on port 5001, excluded from secure scans                                                              |
-| Git repository                | 🟡 In progress    | M3 and selected M1 changes are integrated locally; remote update and PR review are pending                           |
-| Security Coverage Matrix      | ✅ M3 complete    | M3 tests and local naive-vs-defended transcripts are documented; remaining course demos/reports are separate         |
+| Git repository                | ✅ Available   | `main` is synced with `origin/main` at M4 commit `c0ff9a5`; team review and course deliverables remain               |
+| Security Coverage Matrix      | 🟡 In progress | M3 tests and local transcripts are documented; the consolidated M4 matrix is drafted, with course evidence remaining |
 | Reports and Red/Blue exercise | ❌ Not done       | Required for Phase 2                                                                                                 |
 | Team split                    | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4                                    |
 
@@ -377,7 +377,7 @@ Design, N/A justifications and findings: **`docs/M2_security_notes.md`**. Tests:
 
 | Deliverable                                         | Owner                     | Status                                                                                                    |
 | --------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Source in Git, meaningful commits from every member | all                       | ✅ repo not created yet                                                                                   |
+| Source in Git, meaningful commits from every member | all                       | 🟡 repository exists; confirm each member's contributions and complete team review                        |
 | README: setup, test accounts, one-page architecture | M4                        | ✅ this file                                                                                              |
 | Security Coverage Matrix                            | all, each owns their rows | 🟡 consolidated matrix drafted; per-topic course demos/evidence still have gaps                           |
 | Naive-vs-defended demo for every topic              | each topic owner          | 🟡 `naive/` app exists; per-topic evidence pending                                                      |
@@ -468,6 +468,8 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
 
 ### Mohamed Hesham
 
+Guided Mohamed Ashraf
+
 ### Mohamed Ashraf
 
 - **Application and baseline defenses:**
@@ -486,6 +488,11 @@ Ownership and the push order are in **`TIMELINE.md`**. Rules:
   - Added a local evidence runner, 19 naive/defended transcripts, and browser captures. Normalized captured HTML and refreshed the admin security-log transcript; no application behavior or PNG screenshots changed in that evidence refresh.
 
 ### Omar Ahmed
+
+- **M4 supply-chain checks:** added hash-pinned runtime and development dependency locks, a dependency-lock validator, a source secret scanner, and an SPDX SBOM generator/inventory.
+- **CI security workflow:** added `.github/workflows/security.yml` to check dependency pins and hashes, scan for likely secrets, verify the SBOM, install hash-locked development dependencies, run `pip-audit`, and check patch formatting. Local dependency auditing is documented as passing; hosted CI still needs to run.
+- **Production database safeguards:** updated `db.py` so production startup does not seed demo accounts and production reset/initialization commands are refused.
+- **M4 documentation and evidence:** added the Security Design, Attack Evidence, and Red Team report drafts, the consolidated Security Coverage Matrix, and a 12-minute demo script. The Red/Blue exercise and its actual findings remain to be completed by the team.
 
 ### Omar Gaafar
 
