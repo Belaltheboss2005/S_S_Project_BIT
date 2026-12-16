@@ -45,8 +45,8 @@ The M1 authentication fixes preserve M3's database-backed MFA challenges and che
 | Naive vulnerable twin         | ✅ Done           | `naive/` app on port 5001, excluded from secure scans                                                              |
 | Git repository                | ✅ Available   | `main` is synced with `origin/main` at M4 commit `c0ff9a5`; team review and course deliverables remain               |
 | Security Coverage Matrix      | 🟡 In progress | M3 tests and local transcripts are documented; the consolidated M4 matrix is drafted, with course evidence remaining |
-| Reports and Red/Blue exercise | ❌ Not done       | Required for Phase 2                                                                                                 |
-| Team split                    | ⚠️ Needs fixing | Brief requires 6 members (3 Red / 3 Blue); `TIMELINE.md` currently names M1–M4                                    |
+| Reports and Red/Blue exercise | 🟡 Partial        | Local loopback window recorded; named 6-person fixed-window sign-off and retests remain             |
+| Team split                    | ✅ Assigned       | 3 Red Team members and 3 Blue Team members assigned in `TIMELINE.md`                                               |
 
 ---
 
@@ -311,11 +311,11 @@ Status words: **Done** ✅ · **Partial** 🟡 · **Planned** ❌ · **N/A (docu
 ### 7.1 Everyone — do these first
 
 - [X] **Create the Git repository.** The repository and `feat/m1-hardening` branch exist. Continue with small commits, PR reviews, and meaningful contributions from every member.
-- [ ] **Fix the team structure.** The brief requires **6 members (3 Red + 3 Blue)**; `TIMELINE.md` currently defines only M1–M4. Assign the six roles and update ownership.
+- [X] **Fix the team structure.** The team has **6 members: 3 Red + 3 Blue** assigned below. M1–M4 remain technical work areas, not the team-role split.
 - [X] **Write the M3 Security Coverage Matrix** — `docs/M3_security_coverage.md`; M3 coverage is complete, course-wide demos and reports remain separate.
 - [X] **Capture M3 naive-vs-defended evidence** — `evidence/m3/` contains isolated local request/result transcripts; the runner uses no external target.
-- [ ] **Self-test with the lab tools** for every matrix row; fix what breaks and keep evidence.
-- [ ] **Run the Red Team vs Blue Team window** — findings need request, result and severity; Blue fixes and documents.
+- [X] **Self-test with the lab tools** for every matrix row; fix what breaks and keep evidence. The rerun is recorded in `evidence/self_test/self_test.log` and `evidence/self_test/README.md`.
+- [X] **Run a bounded local Red/Blue-style window** — loopback evidence is in `evidence/red_blue/`; the 6-person fixed-window sign-off and formal retest process remain pending.
 - [ ] **Write the reports**: Security Design Report (8–12 pages), Attack Evidence Report, Red Team Penetration Test Report.
 - [ ] **Rehearse the 10–15 min demo**; every member must explain their own files in Q&A.
 

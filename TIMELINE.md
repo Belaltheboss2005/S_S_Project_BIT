@@ -13,6 +13,25 @@ substantive code, test, merge, and documentation work. Git history cannot
 establish uncommitted activity or confirm that a remote branch has not moved
 since its last fetch.
 
+## Project team roles
+
+The course team is split into exactly 3 Red Team and 3 Blue Team members.
+The M1–M4 labels below describe technical ownership areas and do not replace
+the required Red/Blue exercise roles.
+
+| Team | Member | Primary responsibility |
+|---|---|---|
+| Red Team | Belal Mahmoud | Authentication, session, OAuth, and MFA attack coverage |
+| Red Team | John Nabil | Identity, configuration, and recovery attack coverage |
+| Red Team | Omar Ahmed Mohamed | Supply-chain, deployment, reporting, and adversarial testing |
+| Blue Team | Mohamed Ashraf | Application features, commerce logic, MFA workflow, and storefront defenses |
+| Blue Team | Mohamed Hesham | Technical guidance and Blue Team defense review |
+| Blue Team | Omar Mohamed Gaafar | Catalogue, cart, input validation, and Blue Team fixes |
+
+For the Red/Blue exercise, all 3 Red Team members plan and execute authorized
+attacks against the isolated SecureShop test instance. All 3 Blue Team members
+observe, triage findings, implement fixes, and provide retest evidence.
+
 ## Branch snapshot at the time of review
 
 | Visible ref | What it represents |

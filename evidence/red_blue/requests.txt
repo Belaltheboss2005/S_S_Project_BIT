@@ -1,0 +1,13 @@
+2026-12-16T18:02:35+02:00 Red/Blue window started (30 minutes)
+GET http://127.0.0.1:5051/
+POST http://127.0.0.1:5051/login email=redblue.invalid password=<synthetic-wrong-no-csrf>
+POST http://127.0.0.1:5051/login repeated wrong synthetic credentials (6 attempts)
+GET http://127.0.0.1:5051/?q=%27%20OR%201%3D1--
+GET http://127.0.0.1:5051/?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E
+GET http://127.0.0.1:5051/product/999999999999999999999999999999999999
+GET http://127.0.0.1:5051/admin/
+GET http://127.0.0.1:5051/admin/security-log
+GET http://127.0.0.1:5051/orders/999999
+GET http://127.0.0.1:5051/.env
+2026-12-16T18:03:30+02:00 Automated low-risk red-team pass completed
+POST /login repeated 6 times with CSRF, synthetic nonexistent account and wrong password

@@ -43,3 +43,12 @@
 ## Evidence boundary
 
 The existing M1–M3 suites and local evidence are repository artifacts, not a claim that every row has a separate browser screenshot or that an external target was tested. The full course Red/Blue exercise needs named participants, a scheduled window, and original findings; `docs/M4_red_team_report.md` is a fill-in report and is not marked complete until that happens. M1 evidence gaps and live mail/deployment checks remain visible in the reports.
+
+The consolidated 2026-12-16 self-test rerun is recorded in
+`evidence/self_test/self_test.log`. The rerun covered 15 suites and all suites
+passed. It is local test-client evidence, not a replacement for the fixed-window
+Red/Blue exercise.
+
+The bounded loopback Red/Blue-style pass on 2026-12-16 is recorded in
+`evidence/red_blue/`. It found no vulnerability in the tested CSRF, login-burst,
+search/XSS, oversized-ID, protected-route, and `.env` exposure checks.

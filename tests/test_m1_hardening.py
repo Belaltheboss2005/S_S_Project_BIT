@@ -9,7 +9,7 @@ import time
 
 import helpers
 from helpers import ROOT, Counter, full_login, last_code, make_app
-from identity.password_hash import PASSWORD_HASH_METHOD
+from identity.password_hash import PASSWORD_HASH_METHOD, generate_password_hash
 
 t = Counter()
 check = t.check
@@ -350,7 +350,10 @@ check("production check: app refuses to start with an unsafe production config",
 SAFE = dict(APP_ENV="production", SECRET_KEY="k" * 64, SECRET_KEY_FROM_ENV=True, SESSION_COOKIE_SECURE=True,
             WEBAUTHN_RP_ID="shop.example.com", WEBAUTHN_ORIGIN="https://shop.example.com",
             SMTP_HOST="smtp.gmail.com", CSRF_ENABLED=True)
-prod = make_app(**SAFE)
+prod = make_app(SEED_DEMO=False, **SAFE)
+raw(prod, "INSERT INTO users (email, username, password_hash, role, confirmed, credit_cents)"
+          " VALUES (?, ?, ?, 'user', 1, 10000)",
+    (USER, "production_test_user", generate_password_hash(PW)))
 check("production check: a safe config starts", prod is not None)
 check("production check: CSRF cannot be switched off", any("CSRF" in p for p in validate_production({**SAFE, "CSRF_ENABLED": False})))
 HTTPS = {"base_url": "https://localhost"}

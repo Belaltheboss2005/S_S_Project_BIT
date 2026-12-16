@@ -1,0 +1,656 @@
+Run: 2026-12-16 17:54:01 +0200
+Python 3.9.6
+9e4f761907d42b4339da472e76aae4655b150dcf
+===== tests/smoke_test.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS home 200
+PASS search
+PASS sqli-ish search harmless
+PASS category filter
+PASS product detail
+PASS product 404
+PASS register goes straight to two-step setup
+PASS no session yet: unconfirmed account cannot use the site
+PASS setup page offers email and passkey
+PASS the setup code is emailed to the new address
+PASS email code confirms the address and logs the user in
+PASS duplicate email: same response as a new sign-up, no 'already registered'
+PASS duplicate email: still only one account
+PASS cart shows items
+PASS bad qty rejected
+PASS update qty
+PASS remove
+PASS coupon applied
+PASS bad coupon
+PASS order confirmation
+PASS credit deducted
+PASS stock decremented
+PASS history lists order
+PASS account page
+PASS profile update
+PASS empty cart checkout blocked
+PASS user blocked from admin
+PASS anon redirected from orders
+PASS anon redirected from admin
+PASS cannot view other user's order
+PASS newsletter issues coupon
+PASS newsletter dedupes
+PASS admin /admin/
+PASS admin /admin/users
+PASS admin /admin/products
+PASS admin /admin/coupons
+PASS admin /admin/products/new
+PASS admin /admin/products/1/edit
+PASS admin create product
+PASS admin create coupon
+PASS admin add credit
+PASS output escaped
+PASS logout
+PASS 404 page
+
+44 passed, 0 failed
+===== tests/test_checkout_transaction.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS checkout uses product price re-read inside transaction
+===== tests/test_m3_access_workflow.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS order owner can view their confirmation
+PASS another signed-in user gets 404 for that order
+PASS logged-in user cannot open a nonexistent order
+PASS product detail IDs remain public
+PASS cart update changes only this session's quantity
+PASS cart remove and arbitrary IDs cannot mutate product inventory
+PASS non-admin POST is denied: /admin/users/1
+PASS non-admin POST is denied: /admin/products/1/edit
+PASS non-admin POST is denied: /admin/products/1/toggle
+PASS non-admin POST is denied: /admin/coupons/1/toggle
+PASS non-admin POST is denied: /admin/products/new
+PASS non-admin POST is denied: /admin/coupons
+PASS non-admin GET is denied: /admin/
+PASS non-admin GET is denied: /admin/users
+PASS non-admin GET is denied: /admin/security-log
+PASS denied admin access is recorded in the security log
+PASS admin gets 404 when toggling a missing product
+PASS admin gets 404 when toggling a missing coupon
+PASS admin gets 404 when editing a missing product
+PASS admin gets 404 when updating a missing user
+PASS password-only pending session cannot access /account/
+PASS password-only pending session cannot access /checkout
+PASS password-only pending session cannot access /orders
+PASS password-only pending session cannot access /orders/1
+PASS password-only pending session cannot access /admin/
+PASS password-only pending session cannot access /admin/security-log
+PASS password-only state cannot start MFA setup to replace the saved factor
+
+27 passed, 0 failed
+===== tests/test_m3_coupons_races.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS six A/B switches replace rather than accumulate discounts
+PASS only one coupon code is retained in the session
+PASS discount cap leaves at least ten percent of subtotal payable
+PASS first single-use coupon checkout succeeds
+PASS single-use allowance is consumed
+PASS second single-use attempt is rejected
+PASS WELCOME10 cannot be redeemed twice by the same account
+PASS per-user redemption is linked to the committed order
+PASS schema initializes coupon-redemption storage empty
+PASS coupon guessing throttle activates after ten invalid attempts
+PASS throttled request cannot apply a valid coupon
+PASS all concurrent checkout requests receive an HTTP response
+PASS only one order commits for one unit of stock
+PASS concurrent checkout leaves nonnegative balance and stock
+PASS credit race requests all finish and exactly one order commits
+PASS credit race leaves zero balance and positive stock
+PASS only one concurrent order consumes a single-use coupon
+PASS coupon race keeps stock and credit consistent
+
+18 passed, 0 failed
+===== tests/test_m3_admin_audit.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS all successful admin mutation types are recorded
+PASS audit entries include actor, target and client IP
+PASS product audit record preserves before and after values
+PASS admin security log renders both event sources and required columns
+PASS event filter returns only the selected action in the result rows
+PASS six failed logins from one IP in five minutes raise a visible alert
+PASS audit records cannot be updated or deleted
+
+7 passed, 0 failed
+===== tests/test_m3_checkout_rate_limit.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS account checkout burst receives clear responses
+PASS account burst threshold prevents the third order
+PASS blocked account burst is logged with reason and IP
+PASS burst rejection leaves stock and credit nonnegative
+PASS admins see checkout burst alerts in the security log
+PASS security log filters checkout burst events
+PASS shared-IP checkout rate limit prevents additional orders
+PASS shared-IP rate event is recorded
+
+8 passed, 0 failed
+===== tests/test_m3_fault_injection.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+[2026-12-16 17:54:44,127] ERROR in mfa: verification email could not be sent: simulated mail failure
+PASS injected order-item failure is surfaced to the caller
+PASS checkout DB failure rolls back order, stock, credit and coupon use
+PASS failed checkout preserves the cart and coupon for retry
+PASS login mail failure leaves the user unauthenticated
+PASS failed login delivery discards its code and records the mail error
+PASS login can be retried and completed after mail is restored
+
+6 passed, 0 failed
+===== tests/test_sessions.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+[2026-12-16 17:54:48,717] WARNING in db: --rb requested: dropping and recreating the database.
+PASS schema.sql defines all session metadata columns
+PASS schema.sql defines auth, recovery, admin-audit and coupon-redemption tables
+PASS schema.sql defines complete WebAuthn challenge fields
+PASS schema creates append-only admin audit triggers
+PASS schema creates append-only coupon redemption triggers
+PASS no separate schema migration command is exposed
+PASS startup leaves a current database intact
+PASS startup adds missing session columns
+PASS startup adds missing auth, passkey, recovery, audit, and coupon tables
+PASS startup adds missing WebAuthn challenge columns
+PASS challenge rows survive adding WebAuthn columns
+PASS email-code rebuild preserves existing rows
+PASS upgraded email-code table accepts password-reset codes
+PASS session rows survive the automatic upgrade
+PASS coupon redemptions are backfilled once and not duplicated
+PASS database can be reset repeatedly with server-side challenge tables
+PASS --rb reset drops old rows and reseeds demo accounts
+PASS auth cookie is HttpOnly
+PASS auth cookie is SameSite=Strict
+PASS token is long and opaque (not a user id)
+PASS DB stores only a hash, never the token
+PASS login works with matching client
+PASS stolen cookie + different User-Agent is rejected
+PASS ...and the session is revoked server-side
+PASS ...so even the victim must log in again (fail closed)
+PASS ...and the attempt is in the audit log
+PASS stolen cookie from another network (same UA) is rejected
+PASS same /24 network still works
+PASS default config: switching network does NOT log you out
+PASS default config: User-Agent binding still on
+PASS forged cookie rejected (random token)
+PASS forged cookie rejected (user id as cookie)
+PASS forged cookie rejected (empty-ish)
+PASS copy works before logout (same UA + network)
+PASS replaying the cookie after logout fails
+PASS two live sessions
+PASS other session killed by password change
+PASS current session survives
+PASS revoke_others signs out the other device
+PASS revoke_others keeps this device
+PASS idle session (31 min) is rejected
+PASS session past absolute lifetime is rejected
+PASS request after rotation interval succeeds
+PASS token was rotated
+PASS old token still works inside the 30 s grace window
+PASS old token is dead after the grace window
+PASS new token keeps working
+PASS disabled user's session is dead immediately
+PASS account page shows active sessions
+PASS authenticated pages are no-store
+
+50 passed, 0 failed
+===== tests/test_m1_hardening.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+[2026-12-16 17:55:28,226] WARNING in passwords: breached-password check unavailable: ConnectionError
+PASS CSRF: POST without a token is refused (400)
+PASS CSRF: refusal is written to the audit log
+PASS CSRF: wrong token refused
+PASS CSRF: another browser's token refused
+PASS CSRF: valid token but cross-site Origin refused
+PASS CSRF: Origin 'null' (sandboxed iframe) refused
+PASS CSRF: same-origin request with the right token works
+PASS CSRF: the token also arrives as a header (JSON API)
+PASS CSRF: logged in through the protected forms
+PASS CSRF: token from before login stops working after login (rotation)
+PASS CSRF: fresh token after login works
+PASS CSRF: forged checkout without token refused
+PASS CSRF: forged logout without token refused
+PASS CSRF: GET requests need no token
+PASS CSRF: every POST form in every template carries the token
+PASS CSRF: passkey.js sends the X-CSRF-Token header
+PASS throttle: 6th try is refused even with the CORRECT password (429)
+PASS throttle: the per-account lock applies from other IPs too (distributed guessing)
+PASS throttle: a NON-existent address locks identically (no enumeration via lockout)
+PASS throttle: other accounts from the same IP still work below the IP limit
+PASS throttle: the lock is temporary (expires after the window)
+PASS throttle: password spraying from one IP is cut off after 20 failures
+PASS throttle: ...without locking the account for everybody else
+PASS throttle: mass registration from one IP is limited
+PASS policy: 11 characters rejected
+PASS policy: 129 characters rejected
+PASS policy: repeated character rejected
+PASS policy: keyboard run rejected
+PASS policy: number run rejected
+PASS policy: common password rejected
+PASS policy: password containing the username rejected
+PASS policy: password containing the email name rejected
+PASS policy: site name rejected
+PASS policy: a long passphrase with no symbols is ACCEPTED (no composition rules)
+PASS policy: unicode and spaces accepted
+PASS HIBP: breached password rejected with the breach count
+PASS HIBP: only the first 5 hex chars of the SHA-1 leave the server
+PASS HIBP: service down -> check skipped, sign-up not blocked (fail-open, logged)
+PASS policy: registration enforces it
+PASS policy: password change enforces it
+PASS enumeration: taken address gets the same redirect as a new one
+PASS enumeration: ...and the very same next page
+PASS enumeration: the decoy flow continues like a real one
+PASS enumeration: the real owner gets a notice email, never a code
+PASS enumeration: code page looks like the real one
+PASS enumeration: decoy codes always fail
+PASS enumeration: owner notice is rate-limited (no mail-bombing)
+PASS enumeration: the owner's account was not touched
+PASS enumeration: unknown email still pays the password-hash cost (timing)
+PASS recovery: generating codes requires the password
+PASS recovery: 10 codes shown once
+PASS recovery: page is not cached
+PASS recovery: stored as salted password hashes, never in clear
+PASS recovery: codes are not shown again on the account page
+PASS recovery: the option is offered on the second-factor page
+PASS recovery: a wrong code does not log in
+PASS recovery: a wrong code counts towards the MFA lockout
+PASS recovery: a valid code logs in (case/spacing forgiven)
+PASS recovery: the owner is emailed when a code is used
+PASS recovery: each code works only once
+PASS recovery: password alone cannot reach the recovery form
+PASS recovery: generating a new set invalidates the old codes
+PASS reset: login page links to it
+PASS reset: unknown and real addresses get the same page and message
+PASS reset: a code is emailed only to the real account
+PASS reset: resend answers identically for both
+PASS reset: ghost codes always fail
+PASS reset: step 2 cannot be opened without the emailed code
+PASS reset: correct emailed code leads to step 2
+PASS reset: email code ALONE is not enough (wrong recovery code refused)
+PASS reset: ...and the password was not changed
+PASS reset: new password must meet the policy
+PASS reset: email code + recovery code resets the password
+PASS reset: every existing session was signed out
+PASS reset: old password no longer works
+PASS reset: owner notified
+PASS reset: new password still needs the second factor
+PASS reset: without recovery codes there is no self-service reset (help desk with ID check)
+PASS travel: an IP change within the session is logged
+PASS travel: a nearby change (same /16) is not flagged
+PASS travel: a jump to a distant network within minutes is flagged
+PASS travel: default action alerts but keeps the session (Wi-Fi to mobile is common)
+PASS travel: the user is emailed
+PASS travel: only one email per session
+PASS travel: account page shows each session's last IP
+PASS travel: TRAVEL_ACTION=revoke ends the session
+PASS travel: a distant change after a long gap is logged but not flagged
+PASS production check: the dev setup is reported unsafe
+PASS production check: app refuses to start with an unsafe production config
+PASS production check: a safe config starts
+PASS production check: CSRF cannot be switched off
+PASS HTTPS: HSTS header sent
+PASS HTTPS: full login works in the production profile
+PASS HTTPS: login cookie uses the __Host- prefix with Secure, HttpOnly, SameSite=Strict
+PASS HTTPS: no cookie named plain 'sid' in production
+PASS regression: one typo after a correct password does not inherit earlier failures
+PASS regression: failures after the latest correct password still trigger account lockout
+PASS regression: a successful password does not reset the per-IP spray counter
+PASS regression: the IP remains blocked after its owner logs in successfully
+PASS regression: an overlong password that begins with the correct password is refused
+PASS regression: the exact maximum-length password still works
+PASS regression: an overlong email is refused instead of being truncated to a match
+PASS regression: a disabled account's decoy masks the entered email consistently
+PASS regression: changing a password invalidates an already-pending MFA login
+PASS regression: resetting a password invalidates an already-pending MFA login
+PASS regression: a missing CSRF token explains that the form expired
+PASS regression: a foreign Origin explains why the request was blocked
+PASS regression: JSON CSRF failures receive JSON errors
+
+108 passed, 0 failed
+===== tests/test_mfa.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+[2026-12-16 17:57:06,650] ERROR in mfa: verification email could not be sent: simulated mail failure
+PASS correct password redirects to the MFA step
+PASS no auth cookie after password step
+PASS pending MFA state is persisted server-side as a token hash
+PASS password-only session cannot open /orders
+PASS password-only session cannot open /account/
+PASS password-only session cannot open /checkout
+PASS password-only session cannot open /admin/
+PASS MFA endpoints refuse anonymous visitors
+PASS anonymous /mfa/ redirects to login
+PASS MFA route refuses a challenge without server-side state
+PASS first-time user is asked to choose a method
+PASS bad method value rejected
+PASS setup sends a code to the account email
+PASS wrong setup code rejected
+PASS correct code completes enrolment and logs in
+PASS method saved as email
+PASS code is stored hashed, not in clear
+PASS login emails a code automatically
+PASS verify page shown
+PASS wrong code does not log in
+PASS right code logs in
+PASS a used code cannot be replayed
+PASS expired code rejected
+PASS code is burned after 5 wrong attempts (even the right one fails)
+PASS resend inside cooldown sends nothing new
+PASS resend after cooldown sends a new mail
+PASS older code stops working once a new one is issued
+PASS newest code works
+PASS 10 failures lock the second factor even for the right code
+PASS stale pending login is rejected
+PASS cannot start enrolment when MFA already set
+PASS cannot open passkey registration page
+PASS cannot request passkey registration options
+PASS cannot confirm a setup code either
+PASS passkey registration locked until email code entered
+PASS ...options endpoint locked too
+PASS after the email code, passkey page opens
+PASS switch needs the current password
+PASS switch with password opens passkey registration
+PASS switching to the same email method is a no-op
+PASS register redirects into the MFA setup page
+PASS the old /confirm/<token> step no longer exists
+PASS account starts unconfirmed with no method
+PASS unconfirmed account has no session
+PASS wrong code leaves the account unconfirmed and logged out
+PASS right code confirms the account and saves the method
+PASS ...and logs the new user in
+PASS passkey signup: registration page locked until the email code is entered
+PASS passkey signup: opens after the emailed code
+PASS passkey signup: not confirmed or logged in until the passkey exists
+PASS real owner can still register an address a squatter reserved
+PASS re-registering an unconfirmed account invalidates its old MFA challenge
+PASS the squatter's password stopped working
+PASS owner finishes setup with the emailed code
+PASS a CONFIRMED address can no longer be re-registered by anyone
+PASS squatter cannot finish setup: the code goes to the real inbox only
+PASS mail failure shows a friendly error (no crash)
+PASS no unusable code is left in the database
+PASS mail failure is recorded in the audit log
+PASS the user can retry immediately once mail works (no stuck cooldown)
+PASS ...and finish setup
+
+61 passed, 0 failed
+===== tests/test_passkeys.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS registration options ask for user verification
+PASS options carry the configured RP id
+PASS options never contain the email as user handle
+PASS registration verifies and returns a redirect target
+PASS user is logged in after registering
+PASS method saved as passkey
+PASS only the PUBLIC key is stored
+PASS passkey user gets the passkey page (no email code sent)
+PASS password step alone is not a login
+PASS endpoint without the fetch header is refused
+PASS endpoint refuses non-JSON
+PASS WebAuthn challenge is not stored in the browser session
+PASS WebAuthn challenge is bound to the server-side MFA challenge
+PASS auth options list only this user's credential
+PASS valid assertion logs in
+PASS sign counter was stored
+PASS replaying an old assertion fails and consumes its challenge
+PASS assertion from the wrong origin (phishing site) is rejected
+PASS assertion for the wrong relying party is rejected
+PASS assertion signed by a different key is rejected
+PASS assertion for an unknown credential is rejected
+PASS non-increasing sign counter (cloned authenticator) is rejected
+PASS verify without first requesting a challenge fails
+PASS another user's valid passkey cannot satisfy my second factor
+PASS registration options refused while MFA already set
+PASS registration verify refused too
+PASS attacker still not logged in
+PASS registration from the wrong origin is rejected
+PASS registration for the wrong RP id is rejected
+PASS two live sessions before switching
+PASS method is email after switching
+PASS old passkeys are deleted
+PASS other sessions were signed out by the change
+PASS current session survives
+PASS passkey page loads the JS from our own origin
+PASS passkey page has exactly one script tag and it has a src
+PASS CSP forbids inline and third-party script
+
+37 passed, 0 failed
+===== tests/test_google.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/google/auth/__init__.py:54: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/google/oauth2/__init__.py:40: FutureWarning: You are using a Python version 3.9 past its end of life. Google will update google-auth with critical bug fixes on a best-effort basis, but not with any other fixes or features. Please upgrade your Python version, and then update google-auth.
+  warnings.warn(eol_message.format("3.9"), FutureWarning)
+[2026-12-16 17:57:21,989] WARNING in google_login: Google OAuth code exchange failed (exception=RuntimeError, http_status=-, provider_error=-, verification_error=-)
+[2026-12-16 17:57:21,994] WARNING in google_login: Google OAuth code exchange failed (exception=HTTPError, http_status=400, provider_error=invalid_grant, verification_error=-)
+[2026-12-16 17:57:22,000] WARNING in google_login: Google OAuth ID token verification failed (exception=InvalidValue, http_status=-, provider_error=-, verification_error=wrong_audience)
+[2026-12-16 17:57:22,007] WARNING in google_login: Google OAuth ID token verification failed (exception=InvalidValue, http_status=-, provider_error=-, verification_error=wrong_audience)
+PASS Google ID token verification tolerates small clock skew
+PASS login page ALWAYS shows the Google button
+PASS register page shows the Google button too
+PASS unconfigured: clicking explains Google login is not set up (no crash, no 404)
+PASS unconfigured: callback is also handled gracefully and logs nobody in
+PASS redirects to accounts.google.com
+PASS authorization-code flow with openid scope
+PASS redirect_uri comes from config (not the Host header)
+PASS PKCE S256 challenge present
+PASS state and nonce are long random values
+PASS state differs on every attempt
+PASS valid Google identity is pending the required local factor
+PASS local factor completes the Google sign-in
+PASS PKCE: verifier sent to Google matches the challenge sent earlier
+PASS callback without a prior start (forged state) is rejected
+PASS wrong state is rejected
+PASS ...and the state was burned, so even the right one now fails
+PASS nonce mismatch (replayed ID token) is rejected
+PASS unverified Google email is rejected
+PASS email_verified must be boolean true, not a truthy string
+PASS failed token exchange is rejected
+PASS token exchange failure logs Google error category and status
+PASS OAuth diagnostic log omits codes and response details
+PASS OAuth diagnostic is available in the security audit log
+PASS ID token verification failure is logged as a separate stage
+PASS ID token diagnostic omits token contents
+PASS ID token verification stage is available in the security audit log
+PASS user cancelling at Google is handled
+PASS stale state (older than 10 min) is rejected
+PASS account created, email lower-cased, provider=google
+PASS starting credit applied and account confirmed
+PASS new Google account remains pending until local MFA setup
+PASS new Google account completes local email MFA
+PASS login audit records Google plus the local factor
+PASS second sign-in finds the same account and requires local MFA
+PASS matching uses the stable sub, not the email
+PASS Google-only accounts hide password and MFA settings
+PASS password login is impossible for Google-created accounts
+PASS verified Google email links to the confirmed local account
+PASS ...and logs in only after its local factor
+PASS linked account still requires MFA for password logins
+PASS a different Google identity cannot claim an already-linked account
+PASS Google verification leaves an MFA-enabled local account pending
+PASS Google-pending session cannot access account routes
+PASS local email factor completes Google sign-in
+PASS audit log records both Google and the local factor
+PASS attacker pre-registered the victim's address (unconfirmed)
+PASS Google takeover invalidates a pending local-password MFA challenge
+PASS real owner completes local MFA and gets the account
+PASS the attacker's password no longer works
+PASS disabled accounts cannot sign in with Google
+
+51 passed, 0 failed
+===== tests/test_injection_xss.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS no execute() call builds SQL with f-strings, %, + or .format
+PASS dynamic `sql +=` fragments are string constants only
+PASS search/filter survive every SQLi payload without a server error
+PASS UNION payload leaks nothing
+PASS '%' searches literally (no wildcard match-all)
+PASS '_' searches literally
+PASS normal search still works
+PASS login bypass payload fails: ' OR '1'='1' --
+PASS login bypass payload fails: admin@secureshop.local' --
+PASS login bypass payload fails: ' OR 1=1 --@x.co
+PASS password-field SQLi fails
+PASS /register handles SQLi input without a 500
+PASS /newsletter handles SQLi input without a 500
+PASS /cart/coupon handles SQLi input without a 500
+PASS product id must be an integer (path SQLi becomes 404)
+PASS quantity SQLi payload rejected by validation
+PASS string quantity never reaches the DB
+PASS admin forms handle SQLi payloads
+PASS all tables still exist after the whole barrage
+PASS no user rows were destroyed or injected
+PASS payloads were stored as plain text (parameter binding)
+PASS templates: no |safe, inline scripts/handlers/styles or javascript: URLs
+PASS python code never builds raw HTML or template strings
+PASS reflected XSS in search creates no element/handler: <script>alert(1)</script>
+PASS reflected XSS in search creates no element/handler: "><img src=x onerror=aler
+PASS reflected XSS in search creates no element/handler: '><svg/onload=alert(1)>
+PASS reflected XSS in search creates no element/handler: " autofocus onfocus="aler
+PASS reflected XSS in search creates no element/handler: <a href=javascript:alert(
+PASS attribute break-out is neutralised (quote encoded)
+PASS stored XSS in product name is inert on the list page
+PASS stored XSS in product name/description is inert on the detail page
+PASS admin product table is inert too
+PASS profile fields are inert on the account page
+PASS username in the navigation bar is inert
+PASS registration with a script username is inert
+PASS newsletter echo is inert
+PASS CSP: scripts only from our own origin
+PASS CSP: no unsafe-inline / unsafe-eval anywhere
+PASS CSP: framing and base-URI abuse blocked
+PASS CSP: forms may only post to our own origin
+PASS nosniff header set
+PASS clickjacking header set
+PASS Referrer-Policy set
+PASS error pages carry the headers too
+PASS session cookies are HttpOnly (XSS cannot read them)
+
+45 passed, 0 failed
+===== tests/test_mailer.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+Session.login_data is deprecated and will be removed in version 2.0
+Session.login_data is deprecated and will be removed in version 2.0
+Session.login_data is deprecated and will be removed in version 2.0
+[2026-12-16 17:58:10,521] ERROR in mfa: verification email could not be sent: the mail server closed the connection during login. For Gmail: use a 16-character App Password (not your normal password) and make sure 2-Step Verification is turned on for that Google account.
+('127.0.0.1', 53454) SMTP session exception
+Traceback (most recent call last):
+  File "/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/aiosmtpd/smtp.py", line 936, in smtp_STARTTLS
+    await waiter
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/asyncio/sslproto.py", line 528, in data_received
+    ssldata, appdata = self._sslpipe.feed_ssldata(data)
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/asyncio/sslproto.py", line 188, in feed_ssldata
+    self._sslobj.do_handshake()
+  File "/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/ssl.py", line 944, in do_handshake
+    self._sslobj.do_handshake()
+ssl.SSLError: [SSL: TLSV1_ALERT_UNKNOWN_CA] tlsv1 alert unknown ca (_ssl.c:1129)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/aiosmtpd/smtp.py", line 756, in _handle_client
+    await method(arg)
+  File "/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/aiosmtpd/smtp.py", line 940, in smtp_STARTTLS
+    raise TLSSetupException() from error
+aiosmtpd.smtp.TLSSetupException
+PASS .env: plain KEY=VALUE loaded
+PASS .env: spaces around = and quotes handled (App Password with spaces survives)
+PASS .env: single quotes stripped, empty value allowed
+PASS .env: real environment variables win over the file
+PASS .env: comments and junk lines ignored
+PASS .env: a missing file is fine
+PASS .env is git-ignored (it holds the password)
+PASS STARTTLS + App Password (typed with spaces) logs in and delivers
+PASS From is the Gmail account with the display name
+PASS To and Subject are correct
+PASS Date and Message-ID headers present (spam filters want them)
+PASS body arrives intact
+PASS registration: verification code really goes out over SMTP to the new address
+PASS registration: the delivered code confirms the account and logs in
+PASS login: a code is mailed automatically
+PASS login: the delivered code completes sign-in
+PASS flask send-test-mail reports success and really sends
+PASS flask send-test-mail explains when SMTP is not configured
+PASS wrong App Password raises MailError (not a crash)
+PASS ...with an actionable Gmail hint
+PASS a real Gmail-style 535 reply gives the same hint plus the code
+PASS ...that never contains either password
+PASS user sees a friendly message when the mail login fails
+PASS no password appears in any application log line
+PASS will not send a password over an unencrypted connection to a remote host
+PASS SMTP_USER without SMTP_PASSWORD is a clear error
+PASS unknown SMTP_SECURITY value is rejected
+PASS unreachable mail server raises MailError, not a traceback
+PASS an untrusted TLS certificate is refused (certificate really is verified)
+PASS server saw a login only after STARTTLS (it refuses AUTH before TLS)
+
+30 passed, 0 failed
+===== tests/test_m2_input_validation.py =====
+/Users/mohamedashraf/Library/Python/3.9/lib/python/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+PASS scan sees the secure app (sanity: at least 20 source files)
+PASS no subprocess / pty module is imported
+PASS no os.system / popen / exec* / spawn* call
+PASS no eval / exec / compile / __import__ (code injection)
+PASS no shell=True anywhere
+PASS no file is opened/served/deleted with a path taken from the request
+PASS no route serves files itself (only Flask's /static handler)
+PASS the only file the app opens is .env in config.py
+PASS outbound network code exists only in google_login, passwords (HIBP) and mailer
+PASS every outbound HTTP call targets a fixed https:// host (no user-chosen URL)
+PASS exactly the two known outbound calls exist (Google token, HIBP range)
+PASS SMTP host comes from server config, never from the request
+PASS no pickle / marshal / shelve / yaml / dill / jsonpickle import
+PASS Flask session uses signed JSON, not pickle
+PASS forged pickle session cookie is ignored (200, no cart restored)
+PASS tampered session cookie fails the signature and is discarded
+PASS a real static file is served
+PASS static path-traversal variants all 404 and never return source or .env
+PASS the naive demo's /exec, /download, /fetch, /debug do not exist here
+PASS shell metacharacters in search are plain text
+PASS bounded int converter is installed on every ID route
+PASS all 9 ID routes answer 404 (not 500) for 0, 2**63 and a 25-digit ID
+PASS largest SQLite id (2**63-1) is a clean 404
+PASS negative id never matches
+PASS parse_qty accepts the edges 1 and 99
+PASS parse_qty rejects zero, negative, >99, huge, decimal, signs, spaces, unicode digits
+PASS live: no bad quantity ever reaches the cart
+PASS live: bad quantities on update leave the line unchanged
+PASS adding past stock is refused (stock 50, would be 102)
+PASS repeated adds never exceed stock or the 99 cap
+PASS withdrawn product page is 404
+PASS withdrawn product cannot be added
+PASS updating a line whose product was withdrawn removes it
+PASS withdrawn product is hidden from search
+PASS positive control: search finds 'Mouse'
+PASS 5000-char search answers 200
+PASS search text is capped at 100 characters
+PASS 5000-char category answers 200
+PASS '_' is literal inside a word (W_reless does not match Wireless)
+PASS '%' is literal inside a word
+PASS backslash and NUL in search do not crash
+PASS test emails have the intended lengths
+PASS 255-char email is rejected at registration
+PASS ...and is NOT silently truncated to 254 and stored
+PASS 254-char email (the RFC 5321 maximum) is accepted
+PASS 10 000-char email at login is handled without error
+PASS 255-char email is rejected by the newsletter, nothing stored
+PASS 100 000-char coupon code is handled and refused
+PASS over-long code is not truncated into a valid one
+PASS SQLi in coupon code is refused
+PASS positive control: the real coupon still applies
+
+51 passed, 0 failed

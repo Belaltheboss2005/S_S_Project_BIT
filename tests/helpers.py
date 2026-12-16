@@ -33,6 +33,7 @@ class Counter:
 
 def make_app(**overrides):
     path = os.path.join(tempfile.mkdtemp(), "t.db")
+    seed_demo = overrides.pop("SEED_DEMO", True)
     # Keep secrets and deployment settings from a developer's .env out of test runs.
     cfg = {"DATABASE": path, "TESTING": True, "SMTP_HOST": "", "SMTP_USER": "", "SMTP_PASSWORD": "",
            "GOOGLE_CLIENT_ID": "", "GOOGLE_CLIENT_SECRET": "",
@@ -43,7 +44,7 @@ def make_app(**overrides):
     cfg.update(overrides)
     app = create_app(cfg)
     with app.app_context():
-        dbmod.init_db()
+        dbmod.init_db(seed_demo=seed_demo and cfg["APP_ENV"] != "production")
     app.db_path = path
     return app
 

@@ -401,14 +401,18 @@ M1/M2 course-wide evidence and the formal reports/demonstration are not complete
 request/result transcripts are present; complete the remaining course evidence and team
 deliverables listed in `README.md` and `TIMELINE.md`.
 
-## 15. Recommended team split
+## 15. Project team and technical ownership
 
-| Member | Primary responsibility |
-|---|---|
-| M1 | Authentication, sessions, MFA, mail, passkeys, app configuration |
-| M2 | Catalogue, cart, injections, input bounds, Google sign-in |
-| M3 | Orders, coupons, IDOR, checkout races, logging, and fault cases |
-| M4 | Admin, tests, supply chain, reports, matrix, and evidence |
+The project team has exactly 3 Red Team and 3 Blue Team members.
+
+| Team | Member | Primary responsibility |
+|---|---|---|
+| Red Team | Belal Mahmoud | Authentication, session, OAuth, and MFA attack coverage |
+| Red Team | John Nabil | Identity, configuration, and recovery attack coverage |
+| Red Team | Omar Ahmed Mohamed | Supply-chain, deployment, reporting, and adversarial testing |
+| Blue Team | Mohamed Ashraf | Application features, commerce logic, MFA workflow, and storefront defenses |
+| Blue Team | Mohamed Hesham | Technical guidance and Blue Team defense review |
+| Blue Team | Omar Mohamed Gaafar | Catalogue, cart, input validation, and Blue Team fixes |
 
 Each unfinished item should receive a separate commit, a Security Coverage Matrix row, and a naive-versus-defended demonstration where applicable.
 
