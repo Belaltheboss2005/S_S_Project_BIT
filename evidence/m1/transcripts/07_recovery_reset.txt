@@ -1,0 +1,14 @@
+# Recovery and password reset
+# Attack: Open the password recovery route
+# Result: Naive has no recovery route; defended app presents its reset entry page.
+
+--- NAIVE ---
+GET http://127.0.0.1:5101/reset
+HTTP 404 NOT FOUND
+Response excerpt: <!doctype html> <html lang=en> <title>404 Not Found</title> <h1>Not Found</h1> <p>The requested URL was not found on the server. If you entered the URL manually please check your spelling and try again.</p>
+
+--- DEFENDED ---
+GET http://127.0.0.1:5100/reset/
+HTTP 200 OK
+Set-Cookie: session=[redacted]; HttpOnly; Path=/; SameSite=Lax
+Response excerpt: <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="csrf-token" content="[redacted]"> <title>Reset password · SecureShop</title> <link rel="stylesheet" href="/static/style.css"> </head> <body> <header class="site-header"> <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>SecureShop</a> <nav class="nav"> <a href="/">Shop</a> <a href="/newsletter">Newsletter</a> <a class="nav-cart" href="/cart/">Cart <span class="cart-count">0</span></a> <a href="/login">Log in</a> <a href="/register">Register</a> </nav> </header> <main class="container"> <h1>Reset your password</h1> <p>You will need two things: access to your email, and one of your recovery codes.</p> <form method="post" class="form"> <input type="hidden" name="csrf_token" value="[redacted]"> <label>Email <input type="ema

@@ -1,0 +1,18 @@
+# CSRF: missing token
+# Attack: POST to add an item without a CSRF token
+# Result: Naive accepts the request; defended app returns HTTP 400.
+
+--- NAIVE ---
+POST http://127.0.0.1:5101/cart/add/1
+HTTP 302 FOUND
+Request body: name=Wireless+Mouse&price=1&qty=1
+GET http://127.0.0.1:5101/cart
+HTTP 200 OK
+Response excerpt: <!doctype html><html><head><meta charset="utf-8"> <title>Cart</title><link rel="stylesheet" href="/static/style.css"></head><body> <nav><a href="/">Shop</a> | <a href="/cart">Cart</a> | <a href="/orders">Orders</a> | <a href="/admin">Admin</a> | <a href="/debug">Debug</a> | signed in as guest</nav> <p style="background:#ffe0e0;padding:8px"><b>INTENTIONALLY VULNERABLE DEMO</b> - local use only.</p> <h1>Cart</h1><ul><li>Wireless Mouse x 1 = $0.01 <form style="display:inline" method="post" action="/cart/remove/1"><button>Remove</button></form></li></ul><p>Total: $0.01</p><form method="post" action="/coupon/apply"><input name="codes" placeholder="WELCOME10,SAVE10"><button>Apply coupons</button></form><form method="post" action="/checkout"><input type="hidden" name="total" value="1"><button>Checkout</button></form></body></html>
+
+--- DEFENDED ---
+POST http://127.0.0.1:5100/cart/add/1
+HTTP 400 BAD REQUEST
+Request body: quantity=1
+Set-Cookie: session=[redacted]; HttpOnly; Path=/; SameSite=Lax
+Response excerpt: <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="csrf-token" content="[redacted]"> <title>Error 400 · SecureShop</title> <link rel="stylesheet" href="/static/style.css"> </head> <body> <header class="site-header"> <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>SecureShop</a> <nav class="nav"> <a href="/">Shop</a> <a href="/newsletter">Newsletter</a> <a class="nav-cart" href="/cart/">Cart <span class="cart-count">0</span></a> <a href="/login">Log in</a> <a href="/register">Register</a> </nav> </header> <main class="container"> <h1>400</h1> <p>This form has expired. Please go back, reload the page and try again.</p> <p><a href="/">Return to the shop</a></p> </main> <footer class="site-footer"><strong>SecureShop</strong><span>Considered gear for the everyday desk · CE
