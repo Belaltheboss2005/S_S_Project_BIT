@@ -1,0 +1,16 @@
+# Password guessing: rate limit
+# Attack: Seven invalid password attempts against one address
+# Result: Naive continues answering; defended app returns HTTP 429.
+
+--- NAIVE ---
+POST http://127.0.0.1:5101/login
+HTTP 200 OK
+Request body: email=m1-evidence-ghost%40example.invalid&password=wrong
+Response excerpt: <!doctype html><html><head><meta charset="utf-8"> <title>Login</title><link rel="stylesheet" href="/static/style.css"></head><body> <nav><a href="/">Shop</a> | <a href="/cart">Cart</a> | <a href="/orders">Orders</a> | <a href="/admin">Admin</a> | <a href="/debug">Debug</a> | signed in as guest</nav> <p style="background:#ffe0e0;padding:8px"><b>INTENTIONALLY VULNERABLE DEMO</b> - local use only.</p> <h1>Login</h1><p>Wrong credentials. Try email: admin@secureshop.local' --</p><form method="post"><input name="email"><input name="password" type="password"><button>Log in</button></form></body></html>
+
+--- DEFENDED ---
+POST http://127.0.0.1:5100/login
+HTTP 429 TOO MANY REQUESTS
+Request body: csrf_token=[redacted]&email=m1-evidence-ghost%40example.invalid&password=wrong
+Set-Cookie: session=[redacted]; HttpOnly; Path=/; SameSite=Lax
+Response excerpt: <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="csrf-token" content="[redacted]"> <title>Log in · SecureShop</title> <link rel="stylesheet" href="/static/style.css"> </head> <body> <header class="site-header"> <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>SecureShop</a> <nav class="nav"> <a href="/">Shop</a> <a href="/newsletter">Newsletter</a> <a class="nav-cart" href="/cart/">Cart <span class="cart-count">0</span></a> <a href="/login">Log in</a> <a href="/register">Register</a> </nav> </header> <main class="container"> <div class="flash error" role="alert">Too many failed sign-in attempts. Please wait 15 minutes and try again.</div> <h1>Log in</h1> <form method="post" class="form"> <input type="hidden" name="csrf_token" value="[redacted]"> <label>Email <input t

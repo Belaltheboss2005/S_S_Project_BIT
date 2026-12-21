@@ -1,0 +1,15 @@
+# HTTPS deployment headers
+# Attack: Compare naive HTTP with the defended local HTTPS profile
+# Result: Defended response carries HSTS and a Secure __Host- cookie; naive response is plain HTTP.
+
+--- NAIVE ---
+GET http://127.0.0.1:5101/login
+HTTP 200 OK
+Response excerpt: <!doctype html><html><head><meta charset="utf-8"> <title>Login</title><link rel="stylesheet" href="/static/style.css"></head><body> <nav><a href="/">Shop</a> | <a href="/cart">Cart</a> | <a href="/orders">Orders</a> | <a href="/admin">Admin</a> | <a href="/debug">Debug</a> | signed in as guest</nav> <p style="background:#ffe0e0;padding:8px"><b>INTENTIONALLY VULNERABLE DEMO</b> - local use only.</p> <h1>Login</h1><form method="post"><input name="email"><input name="password" type="password"><button>Log in</button></form></body></html>
+
+--- DEFENDED ---
+GET https://127.0.0.1:5102/login
+HTTP 200 OK
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Set-Cookie: session=[redacted]; Secure; HttpOnly; Path=/; SameSite=Lax
+Response excerpt: <!doctype html> <html lang="en"> <head> <meta charset="utf-8"> <meta name="viewport" content="width=device-width, initial-scale=1"> <meta name="csrf-token" content="[redacted]"> <title>Log in · SecureShop</title> <link rel="stylesheet" href="/static/style.css"> </head> <body> <header class="site-header"> <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>SecureShop</a> <nav class="nav"> <a href="/">Shop</a> <a href="/newsletter">Newsletter</a> <a class="nav-cart" href="/cart/">Cart <span class="cart-count">0</span></a> <a href="/login">Log in</a> <a href="/register">Register</a> </nav> </header> <main class="container"> <h1>Log in</h1> <form method="post" class="form"> <input type="hidden" name="csrf_token" value="[redacted]"> <label>Email <input type="email" name="email" required autocomplete="email"></label> <label>Password <input type="password" name="passwor
